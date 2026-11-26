@@ -45,7 +45,7 @@ export const routes: Routes = [
         pathMatch: 'full',
       },
       {
-        path: 'product-dicts',
+        path: 'products',
         component: ProductDictListComponent,
         pathMatch: 'full',
       },
