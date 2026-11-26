@@ -4,6 +4,7 @@ import {FormsModule} from '@angular/forms';
 import {CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, DragDropModule} from '@angular/cdk/drag-drop';
 import {MatButtonModule} from '@angular/material/button';
 import {MatFormFieldModule} from '@angular/material/form-field';
+import {MatInputModule} from '@angular/material/input';
 import {MatIconModule} from '@angular/material/icon';
 import {MatSelectModule} from '@angular/material/select';
 import {forkJoin} from 'rxjs';
@@ -40,6 +41,7 @@ interface EditableProductDictGroup {
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
+    MatInputModule,
     MatSelectModule,
     NgClass
   ],
@@ -53,11 +55,22 @@ export class ProductDictListComponent implements OnInit {
   contentEditable = false;
   activeDragId: string | null = null;
   activeTargetId: string | null = null;
+  searchText = '';
 
   constructor(
     private readonly productDictService: ProductDictService,
     private readonly productCategoryService: ProductCategoryService
   ) {
+  }
+
+  protected visibleGroups(): EditableProductDictGroup[] {
+    const query = this.searchText.trim().toLocaleLowerCase();
+    if (!query) {
+      return this.dataSource;
+    }
+    return this.dataSource.filter((group) =>
+      [group.canonicalName, ...this.collectAliases(group).map((alias) => alias.alias)]
+        .some((name) => name.toLocaleLowerCase().includes(query)));
   }
 
   ngOnInit(): void {

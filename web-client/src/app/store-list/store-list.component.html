@@ -1,9 +1,9 @@
-<div class="toolbar">
+<div class="list-toolbar">
   <h2>Stores</h2>
 </div>
 
-<form (ngSubmit)="search()" class="search-form">
-  <mat-form-field class="search-field" subscriptSizing="dynamic">
+<form (ngSubmit)="search()" class="list-form">
+  <mat-form-field subscriptSizing="dynamic">
     <mat-label>Search store</mat-label>
     <input
       [(ngModel)]="searchText"

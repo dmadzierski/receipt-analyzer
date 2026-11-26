@@ -1,9 +1,9 @@
-<div class="toolbar">
+<div class="list-toolbar">
   <h2>Product categories</h2>
 </div>
 
-<form (ngSubmit)="addCategory()" class="add-form">
-  <mat-form-field class="category-field" subscriptSizing="dynamic">
+<form (ngSubmit)="addCategory()" class="list-form">
+  <mat-form-field subscriptSizing="dynamic">
     <mat-label>Category name</mat-label>
     <input
       [(ngModel)]="newCategoryName"

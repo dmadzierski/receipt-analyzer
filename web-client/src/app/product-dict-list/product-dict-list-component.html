@@ -1,5 +1,5 @@
-<h2 class="toolbar">
-  <span>Products</span>
+<div class="list-toolbar">
+  <h2>Products</h2>
   <span class="toolbar-actions">
     @if (contentEditable) {
       <button (click)="saveProductDict()" mat-icon-button title="Save" type="button">
@@ -14,14 +14,21 @@
       </button>
     }
   </span>
-</h2>
+</div>
+
+<div class="list-form">
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>Search product by name or alias</mat-label>
+    <input [(ngModel)]="searchText" matInput type="search"/>
+  </mat-form-field>
+</div>
 
 @if (contentEditable) {
   <p class="hint">Drag one item onto another to merge them.</p>
 }
 
 <div cdkDropListGroup class="dict-list">
-  @for (group of dataSource; track group.primaryId) {
+  @for (group of visibleGroups(); track group.primaryId) {
     <section
       (cdkDropListDropped)="drop($event, group)"
       (cdkDropListEntered)="onDropListEntered(group)"
