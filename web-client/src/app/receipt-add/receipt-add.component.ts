@@ -7,6 +7,7 @@ import {MatDialog} from '@angular/material/dialog';
 import {FileUploadComponent} from '../component/file-upload/file-upload.component';
 import {StoreAutocompleteComponent} from '../component/store-autocomplete/store-autocomplete.component';
 import {ReceiptService} from '../service/receipt.service';
+import {TransactionService} from '../service/transaction.service';
 import {StoreService} from '../service/store.service';
 import {CreateReceiptData, ResolverStrategy} from '../model/receipt.model';
 import {GetStoreListResponseItem} from '../model/store.model';
@@ -41,9 +42,13 @@ export class ReceiptAddComponent {
   createdReceiptId = '';
   creationSucceeded = signal(false);
   private readonly storeSearchSubject = new Subject<string>();
+  attachedToTransaction = false;
   private walletId: string = '';
+  private transactionId?: string;
+  private transactionVersion?: number;
 
   constructor(private readonly receiptService: ReceiptService,
+              private readonly transactionService: TransactionService,
               private readonly storeService: StoreService,
               private readonly activatedRoute: ActivatedRoute,
               private readonly router: Router,
@@ -52,6 +57,11 @@ export class ReceiptAddComponent {
   ) {
     this.activatedRoute.params.subscribe(params => {
       this.walletId = params['walletId'];
+    });
+    this.activatedRoute.queryParamMap.subscribe(params => {
+      this.transactionId = params.get('transactionId') ?? undefined;
+      const version = params.get('transactionVersion');
+      this.transactionVersion = version == null ? undefined : Number(version);
     });
 
     this.storeSearchSubject
@@ -122,8 +132,22 @@ export class ReceiptAddComponent {
     this.data.walletId = this.walletId;
     this.receiptService.addReceipt(this.data).subscribe((res) => {
       this.createdReceiptId = res.id ?? '';
+      if (this.transactionId && this.transactionVersion != null && this.createdReceiptId) {
+        this.transactionService.attachReceipt(this.transactionId, this.createdReceiptId, this.transactionVersion).subscribe({
+          next: () => {
+            this.attachedToTransaction = true;
+            this.creationSucceeded.set(true);
+          },
+          error: () => this.creationSucceeded.set(true),
+        });
+        return;
+      }
       this.creationSucceeded.set(true);
     });
+  }
+
+  goToWallet(): void {
+    this.router.navigate(['/wallets', this.walletId]);
   }
 
   goToReceipt(): void {

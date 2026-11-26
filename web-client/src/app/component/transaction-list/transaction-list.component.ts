@@ -46,6 +46,9 @@ export class TransactionListComponent {
   public attach = new EventEmitter<WalletTransaction>();
 
   @Output()
+  public addReceipt = new EventEmitter<WalletTransaction>();
+
+  @Output()
   public detach = new EventEmitter<WalletTransaction>();
 
   @Output()

@@ -37,6 +37,7 @@
           [categories]="categories"
           (categoryChange)="changeCategory($event)"
           (attach)="attachReceipt($event)"
+          (addReceipt)="addReceipt($event)"
           (detach)="detachReceipt($event)"
           (remove)="deleteTransaction($event)">
         </transaction-list>

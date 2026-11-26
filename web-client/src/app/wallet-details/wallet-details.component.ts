@@ -1,5 +1,5 @@
 import {Component, OnInit} from '@angular/core';
-import {ActivatedRoute} from '@angular/router';
+import {ActivatedRoute, Router} from '@angular/router';
 import {FormsModule} from '@angular/forms';
 import {MatButtonModule} from '@angular/material/button';
 import {MatDatepickerModule} from '@angular/material/datepicker';
@@ -63,7 +63,8 @@ export class WalletDetailsComponent implements OnInit {
     private readonly productCategoryService: ProductCategoryService,
     private readonly dialog: MatDialog,
     private readonly snackBar: MatSnackBar,
-    private readonly route: ActivatedRoute
+    private readonly route: ActivatedRoute,
+    private readonly router: Router
   ) {
   }
 
@@ -139,6 +140,12 @@ export class WalletDetailsComponent implements OnInit {
           this.transactionService.attachReceipt(transaction.id, receiptId, transaction.version)
             .subscribe(() => this.loadTransactions(this.walletId));
         });
+    });
+  }
+
+  addReceipt(transaction: WalletTransaction): void {
+    this.router.navigate(['/wallets', this.walletId, 'receipts', 'new'], {
+      queryParams: {transactionId: transaction.id, transactionVersion: transaction.version},
     });
   }
 

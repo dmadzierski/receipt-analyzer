@@ -1,8 +1,11 @@
 <div class="form-container">
   @if (creationSucceeded()) {
     <h1>Receipt created</h1>
-    <p>Your receipt was created successfully.</p>
+    <p>Your receipt was created successfully.@if (attachedToTransaction) { It is attached to the transaction.}</p>
     <button (click)="goToReceipt()" matButton="outlined">Open receipt</button>
+    @if (attachedToTransaction) {
+      <button (click)="goToWallet()" matButton="outlined">Back to wallet</button>
+    }
   } @else {
     <h1>Enter receipt data</h1>
     <mat-form-field>
