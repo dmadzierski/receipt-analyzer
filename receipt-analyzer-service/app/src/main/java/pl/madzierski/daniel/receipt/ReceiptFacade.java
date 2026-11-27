@@ -21,6 +21,7 @@ import pl.madzierski.daniel.user.model.AuthenticatedUser;
 import pl.madzierski.daniel.wallet.WalletFacade;
 import pl.madzierski.daniel.wallet.WalletQueryRepository;
 
+import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -245,6 +246,11 @@ public class ReceiptFacade {
         return receiptRepository.findAccessible(receiptId, user.toUserQuery())
             .map(receipt -> receipt.getWallet().id().equals(walletId))
             .orElse(false);
+    }
+
+    public List<ProductPurchaseDto> findPreferredPurchases(AuthenticatedUser user, Collection<UUID> walletIds, LocalDateTime from,
+                                                           LocalDateTime to) {
+        return receiptItemQueryRepository.findPreferredPurchases(user.id(), walletIds, from, to);
     }
 
     public Map<UUID, List<ReceiptItemAmount>> findPreferredItemAmounts(AuthenticatedUser user, Collection<UUID> receiptIds) {

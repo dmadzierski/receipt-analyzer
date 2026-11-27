@@ -7,6 +7,7 @@ import {WalletDetailsComponent} from './wallet-details/wallet-details.component'
 import {ProductDictListComponent} from './product-dict-list/product-dict-list-component';
 import {ProductCategoryListComponent} from './product-category-list/product-category-list.component';
 import {StoreListComponent} from './store-list/store-list.component';
+import {ProductStatisticsComponent} from './statistic/product-statistics.component';
 import {userSyncGuard} from './service/user-sync.guard';
 
 export const routes: Routes = [
@@ -57,6 +58,11 @@ export const routes: Routes = [
       {
         path: 'stores',
         component: StoreListComponent,
+        pathMatch: 'full',
+      },
+      {
+        path: 'statistics',
+        component: ProductStatisticsComponent,
         pathMatch: 'full',
       }
     ],

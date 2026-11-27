@@ -5,6 +5,7 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import pl.madzierski.daniel.digitization.ReceiptResolverStrategyType;
 import pl.madzierski.daniel.receipt.event.RevisionChanged;
+import pl.madzierski.daniel.receipt.model.ProductPurchaseDto;
 import pl.madzierski.daniel.receipt.model.ReceiptItemAmount;
 import pl.madzierski.daniel.receipt.model.ReceiptItemDto;
 import pl.madzierski.daniel.receipt.model.ReceiptRevisionDto;
@@ -46,8 +47,19 @@ public record MongoRevision(@Id UUID id, long version, @Indexed UUID receiptId, 
         return items.stream().map(Item::productId).filter(Objects::nonNull).collect(Collectors.toSet());
     }
 
-    List<ReceiptItemAmount> itemAmounts() {
-        return items.stream().map(item -> new ReceiptItemAmount(item.productId(), item.totalPrice())).toList();
+    List<ReceiptItemAmount> itemAmounts(Map<UUID, String> productNames) {
+        return items.stream()
+            .map(item -> new ReceiptItemAmount(item.productId(),
+                item.productId() == null ? item.name() : productNames.getOrDefault(item.productId(), item.name()), item.totalPrice()))
+            .toList();
+    }
+
+    List<ProductPurchaseDto> toPurchases(Map<UUID, String> productNames) {
+        return items.stream()
+            .map(item -> new ProductPurchaseDto(receiptId, item.productId(),
+                item.productId() == null ? item.name() : productNames.getOrDefault(item.productId(), item.name()), item.amount(),
+                item.totalPrice()))
+            .toList();
     }
 
     List<ReceiptItemDto> toItemDtos(Map<UUID, String> productNames) {

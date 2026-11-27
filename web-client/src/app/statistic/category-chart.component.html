@@ -1,0 +1,30 @@
+@if (arcs().length) {
+  <div class="chart">
+    <svg viewBox="0 0 200 200" class="donut" role="img" aria-label="Spending by category">
+      @for (arc of arcs(); track arc.key) {
+        <path [attr.d]="arc.path" [attr.fill]="arc.color" fill-rule="evenodd" class="slice"
+              [class.dimmed]="highlighted() !== null && highlighted() !== arc.key"
+              (mouseenter)="hovered.set(arc.key)" (mouseleave)="hovered.set(null)" (click)="toggle(arc.key)">
+          <title>{{ arc.label }}: {{ arc.amount | number: '1.2-2' }} ({{ arc.share | percent: '1.0-1' }})</title>
+        </path>
+      }
+      <text x="100" y="96" text-anchor="middle" class="center-label">Spent</text>
+      <text x="100" y="116" text-anchor="middle" class="center-value">{{ total() | number: '1.2-2' }}</text>
+    </svg>
+
+    <ul class="legend">
+      @for (arc of arcs(); track arc.key) {
+        <li [class.dimmed]="highlighted() !== null && highlighted() !== arc.key" [class.selected]="selected() === arc.key"
+            (mouseenter)="hovered.set(arc.key)" (mouseleave)="hovered.set(null)" (click)="toggle(arc.key)">
+          <span class="swatch" [style.background]="arc.color"></span>
+          <span class="name">{{ arc.label }}</span>
+          <span class="amount">{{ arc.amount | number: '1.2-2' }}</span>
+          <span class="share">{{ arc.share | percent: '1.0-1' }}</span>
+        </li>
+      }
+    </ul>
+  </div>
+  <p class="hint">Click a category to see its products and transactions.</p>
+} @else {
+  <p class="empty">No expenses in the selected wallets and period.</p>
+}

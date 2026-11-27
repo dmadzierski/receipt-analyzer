@@ -36,6 +36,16 @@ interface MongoReceiptRepository extends MongoRepository<MongoReceipt, UUID> {
     })
     List<WalletReceiptDto> findAllWalletReceipts(UUID walletId);
 
+    @Aggregation(pipeline = {
+        "{ $match: { ownerId: ?0, walletId: { $in: ?1 }, preferredRevisionId: { $ne: null } } }",
+        "{ $lookup: { from: 'revisions', localField: 'preferredRevisionId', foreignField: '_id', as: 'preferred' } }",
+        "{ $unwind: '$preferred' }",
+        "{ $set: { purchaseDate: { $ifNull: ['$preferred.paymentDate', '$createdDate'] } } }",
+        "{ $match: { purchaseDate: { $gte: ?2, $lt: ?3 } } }",
+        "{ $replaceRoot: { newRoot: '$preferred' } }"
+    })
+    List<MongoRevision> findPreferredRevisions(UUID ownerId, Collection<UUID> walletIds, LocalDateTime from, LocalDateTime to);
+
     Optional<MongoReceipt> findByIdAndOwnerId(UUID id, UUID ownerId);
 
     List<MongoReceipt> findAllByIdInAndOwnerId(Collection<UUID> ids, UUID ownerId);

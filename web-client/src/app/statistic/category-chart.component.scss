@@ -1,0 +1,97 @@
+.chart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 32px;
+}
+
+.donut {
+  width: 240px;
+  height: 240px;
+  flex: none;
+}
+
+.slice {
+  stroke: #ffffff;
+  stroke-width: 2;
+  cursor: pointer;
+  transition: opacity 120ms;
+}
+
+.dimmed {
+  opacity: 0.35;
+}
+
+.center-label {
+  font-size: 11px;
+  fill: #6b6b66;
+}
+
+.center-value {
+  font-size: 18px;
+  font-weight: 600;
+  fill: #1f1f1d;
+}
+
+.legend {
+  flex: 1;
+  min-width: 260px;
+  max-width: 480px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #e6e6e1;
+  transition: opacity 120ms;
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.amount {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.share {
+  width: 56px;
+  color: #6b6b66;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.empty {
+  color: #6b6b66;
+}
+
+.legend li {
+  cursor: pointer;
+}
+
+.legend li.selected .name {
+  font-weight: 600;
+}
+
+.hint {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #6b6b66;
+}

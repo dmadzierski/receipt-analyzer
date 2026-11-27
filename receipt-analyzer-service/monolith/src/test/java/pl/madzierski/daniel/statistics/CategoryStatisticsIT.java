@@ -1,0 +1,152 @@
+package pl.madzierski.daniel.statistics;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import pl.madzierski.daniel.IntegrationTest;
+import pl.madzierski.daniel.exception.AppRuntimeExceptionMessages;
+import pl.madzierski.daniel.statistics.model.GetCategoryStatisticsResponse;
+import pl.madzierski.daniel.user.model.AuthenticatedUser;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+class CategoryStatisticsIT extends IntegrationTest {
+
+    private static final LocalDate FROM = LocalDate.of(2026, 11, 1);
+    private static final LocalDate TO = LocalDate.of(2026, 11, 30);
+
+    @Autowired
+    private StatisticsFacade statisticsFacade;
+
+    private AuthenticatedUser user;
+    private UUID homeWallet;
+    private UUID cardWallet;
+    private UUID strangerWallet;
+    private UUID fuel;
+    private UUID dairy;
+
+    @BeforeEach
+    void createTransactions() {
+        UUID userId = createUser("category-statistics-user");
+        user = new AuthenticatedUser(userId);
+        homeWallet = createWallet(userId, "Dom");
+        cardWallet = createWallet(userId, "Karta");
+        strangerWallet = createWallet(createUser("category-statistics-stranger"), "Obcy");
+        fuel = insertCategory("Paliwo");
+        dairy = insertCategory("Nabiał");
+        UUID milk = insertProduct("Mleko");
+        UUID bread = insertProduct("Chleb");
+        jdbcTemplate.update("UPDATE product SET category_id = ? WHERE id = ?", dairy, milk);
+
+        insertTransaction(homeWallet, LocalDate.of(2026, 11, 5), "-100.00", fuel, null);
+        insertTransaction(homeWallet, LocalDate.of(2026, 11, 10), "-20.00", null, null);
+        insertTransaction(homeWallet, LocalDate.of(2026, 11, 30), "-1.00", fuel, null);
+        insertTransaction(homeWallet, LocalDate.of(2026, 11, 15), "500.00", fuel, null);
+        insertTransaction(homeWallet, LocalDate.of(2026, 10, 31), "-50.00", fuel, null);
+        insertTransaction(strangerWallet, LocalDate.of(2026, 11, 5), "-999.00", fuel, null);
+
+        UUID receipt = insertReceipt(cardWallet, null, "Biedronka");
+        UUID preferred = insertRevision(receipt, "BIEDRONKA_JSON", "17.00", true, true, LocalDateTime.of(2026, 11, 12, 9, 0));
+        insertItem(preferred, "MLEKO", milk, "12.00");
+        insertItem(preferred, "CHLEB", bread, "5.00");
+        UUID other = insertRevision(receipt, "BIEDRONKA_JSON", "80.00", true, LocalDateTime.of(2026, 11, 12, 9, 0));
+        insertItem(other, "MLEKO", milk, "80.00");
+        insertTransaction(cardWallet, LocalDate.of(2026, 11, 12), "-30.00", fuel, receipt);
+        flush();
+    }
+
+    @Test
+    void sumsExpensesByOwnCategoryOrByProductCategoriesOfAttachedReceipt() {
+        GetCategoryStatisticsResponse statistics = statisticsFacade.getCategoryStatistics(user,
+            List.of(homeWallet, cardWallet, strangerWallet), FROM, TO);
+
+        assertThat(statistics.totalSpent()).isEqualByComparingTo("138.00");
+        assertThat(statistics.categories())
+            .extracting(GetCategoryStatisticsResponse.Category::categoryId,
+                category -> category.amount().stripTrailingZeros().toPlainString())
+            .containsExactly(tuple(fuel, "101"), tuple(null, "25"), tuple(dairy, "12"));
+    }
+
+    @Test
+    void eachCategoryListsItsReceiptProductsAndTransactionsWithoutReceipt() {
+        List<GetCategoryStatisticsResponse.Category> categories = statisticsFacade.getCategoryStatistics(user,
+            List.of(homeWallet, cardWallet), FROM, TO).categories();
+
+        GetCategoryStatisticsResponse.Category fuelCategory = categories.getFirst();
+        assertThat(fuelCategory.products()).isEmpty();
+        assertThat(fuelCategory.transactions())
+            .extracting(GetCategoryStatisticsResponse.Transaction::transactionDate,
+                transaction -> transaction.amount().stripTrailingZeros().toPlainString())
+            .containsExactly(tuple(LocalDate.of(2026, 11, 30), "1"), tuple(LocalDate.of(2026, 11, 5), "100"));
+
+        GetCategoryStatisticsResponse.Category uncategorized = categories.get(1);
+        assertThat(uncategorized.products())
+            .extracting(GetCategoryStatisticsResponse.Product::name, product -> product.amount().stripTrailingZeros().toPlainString(),
+                GetCategoryStatisticsResponse.Product::itemCount)
+            .containsExactly(tuple("Chleb", "5", 1L));
+        assertThat(uncategorized.transactions())
+            .extracting(transaction -> transaction.amount().stripTrailingZeros().toPlainString())
+            .containsExactly("20");
+
+        GetCategoryStatisticsResponse.Category dairyCategory = categories.get(2);
+        assertThat(dairyCategory.products())
+            .extracting(GetCategoryStatisticsResponse.Product::name, product -> product.amount().stripTrailingZeros().toPlainString())
+            .containsExactly(tuple("Mleko", "12"));
+        assertThat(dairyCategory.transactions()).isEmpty();
+    }
+
+    @Test
+    void transactionWithReceiptWithoutPricedItemsCountsInItsOwnCategory() {
+        UUID emptyWallet = createWallet(user.id(), "Pusty");
+        UUID receipt = insertReceipt(emptyWallet, null, "Bez rewizji");
+        insertTransaction(emptyWallet, LocalDate.of(2026, 11, 20), "-40.00", fuel, receipt);
+        flush();
+
+        GetCategoryStatisticsResponse statistics = statisticsFacade.getCategoryStatistics(user, List.of(emptyWallet), FROM, TO);
+
+        assertThat(statistics.categories())
+            .extracting(GetCategoryStatisticsResponse.Category::categoryId,
+                category -> category.amount().stripTrailingZeros().toPlainString(), category -> category.transactions().size())
+            .containsExactly(tuple(fuel, "40", 1));
+    }
+
+    @Test
+    void countsOnlySelectedWallets() {
+        GetCategoryStatisticsResponse statistics = statisticsFacade.getCategoryStatistics(user, List.of(cardWallet), FROM, TO);
+
+        assertThat(statistics.categories())
+            .extracting(GetCategoryStatisticsResponse.Category::categoryId,
+                category -> category.amount().stripTrailingZeros().toPlainString())
+            .containsExactly(tuple(dairy, "12"), tuple(null, "5"));
+        assertThat(statisticsFacade.getCategoryStatistics(user, List.of(), FROM, TO).categories()).isEmpty();
+    }
+
+    @Test
+    void rejectsPeriodEndingBeforeItStarts() {
+        assertError(() -> statisticsFacade.getCategoryStatistics(user, List.of(homeWallet), TO, FROM),
+            AppRuntimeExceptionMessages.INVALID_REQUEST);
+    }
+
+    private UUID insertCategory(String name) {
+        return jdbcTemplate.queryForObject(
+            "INSERT INTO product_category (id, created_date, name) VALUES (gen_random_uuid(), now(), ?) RETURNING id", UUID.class, name);
+    }
+
+    private void insertItem(UUID revisionId, String name, UUID productId, String totalPrice) {
+        jdbcTemplate.update("UPDATE receipt_item SET total_price = CAST(? AS numeric) WHERE id = ?", totalPrice,
+            insertItem(revisionId, name, productId));
+    }
+
+    private void insertTransaction(UUID walletId, LocalDate date, String amount, UUID categoryId, UUID receiptId) {
+        jdbcTemplate.update("INSERT INTO bank_transaction (id, created_date, wallet_id, owner_id, transaction_date, amount, "
+                + "import_key, category_id, receipt_id) SELECT gen_random_uuid(), now(), w.id, w.user_id, ?, CAST(? AS numeric), "
+                + "md5(random()::text), ?, ? FROM wallet w WHERE w.id = ?",
+            date, amount, categoryId, receiptId, walletId);
+    }
+}

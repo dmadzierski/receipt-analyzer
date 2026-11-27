@@ -16,6 +16,9 @@ import java.util.UUID;
 interface MongoTransactionRepository extends MongoRepository<MongoTransaction, UUID> {
     @Query("{ walletId: ?0, ownerId: ?1, transactionDate: { $gte: ?2, $lt: ?3 } }")
     List<MongoTransaction> findInPeriod(UUID walletId, UUID ownerId, LocalDate from, LocalDate to, Sort sort);
+
+    @Query("{ walletId: { $in: ?0 }, ownerId: ?1, transactionDate: { $gte: ?2, $lt: ?3 } }")
+    List<MongoTransaction> findInPeriod(Collection<UUID> walletIds, UUID ownerId, LocalDate from, LocalDate to);
 }
 
 @Repository
@@ -27,6 +30,13 @@ class TransactionQueryRepositoryImpl implements TransactionQueryRepository {
     @Override
     public Collection<BankTransactionDto> findAllByWallet(UUID walletId, UUID ownerId, LocalDate from, LocalDate to) {
         return repository.findInPeriod(walletId, ownerId, from, to, Sort.by(Sort.Direction.DESC, "transactionDate")).stream()
+            .map(MongoTransaction::toDto)
+            .toList();
+    }
+
+    @Override
+    public Collection<BankTransactionDto> findAllByWallets(Collection<UUID> walletIds, UUID ownerId, LocalDate from, LocalDate to) {
+        return repository.findInPeriod(walletIds, ownerId, from, to).stream()
             .map(MongoTransaction::toDto)
             .toList();
     }

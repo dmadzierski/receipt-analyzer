@@ -1,0 +1,117 @@
+:host {
+  display: block;
+  padding: 1% 2% 2% 2%;
+}
+
+.statistics-table {
+  width: 100%;
+}
+
+.number {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.name {
+  width: 100%;
+}
+
+.unmatched {
+  margin-left: 8px;
+  font-size: 12px;
+  color: #757575;
+}
+
+.total {
+  margin: 0 0 8px;
+}
+
+h3 {
+  margin: 8px 0 4px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.hint {
+  margin: 0 0 16px;
+  color: #6b6b66;
+  font-size: 13px;
+}
+
+.products-title {
+  margin-top: 32px;
+}
+
+.category-details {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #e6e6e1;
+  border-radius: 8px;
+}
+
+.details-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.details-header h4 {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.details-amount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex: none;
+}
+
+h5 {
+  margin: 16px 0 4px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #4a4a46;
+}
+
+.details-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.details-table th,
+.details-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #e6e6e1;
+  text-align: left;
+}
+
+.details-table th {
+  font-weight: 500;
+  color: #6b6b66;
+}
+
+.details-table .number {
+  width: 110px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.details-table .nowrap {
+  width: 100px;
+  white-space: nowrap;
+}
+
+.details-table .description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

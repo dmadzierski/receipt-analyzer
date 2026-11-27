@@ -8,4 +8,6 @@ import java.util.UUID;
 
 public interface TransactionQueryRepository {
     Collection<BankTransactionDto> findAllByWallet(UUID walletId, UUID ownerId, LocalDate from, LocalDate to);
+
+    Collection<BankTransactionDto> findAllByWallets(Collection<UUID> walletIds, UUID ownerId, LocalDate from, LocalDate to);
 }

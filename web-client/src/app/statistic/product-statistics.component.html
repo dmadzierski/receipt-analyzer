@@ -1,0 +1,145 @@
+<div class="list-toolbar">
+  <h2>Statistics</h2>
+</div>
+
+<div class="list-form">
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>Wallets</mat-label>
+    <mat-select multiple [(ngModel)]="walletIds" (selectionChange)="load()">
+      @for (wallet of wallets(); track wallet.id) {
+        <mat-option [value]="wallet.id">{{ wallet.name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>Purchase date</mat-label>
+    <mat-date-range-input [rangePicker]="picker">
+      <input matStartDate placeholder="From" [(ngModel)]="from" (dateChange)="load()"/>
+      <input matEndDate placeholder="To" [(ngModel)]="to" (dateChange)="load()"/>
+    </mat-date-range-input>
+    <mat-datepicker-toggle matIconSuffix [for]="picker"></mat-datepicker-toggle>
+    <mat-date-range-picker #picker></mat-date-range-picker>
+  </mat-form-field>
+</div>
+
+<h3>Spending by category</h3>
+<p class="hint">Expenses from bank transactions; a transaction with a receipt is split by the categories of its products.</p>
+<app-category-chart [slices]="categorySlices()" [total]="categoryTotal()" [selected]="selectedCategory()"
+                    (selectedChange)="selectedCategory.set($event)"></app-category-chart>
+
+@if (selectedDetails(); as details) {
+  <section class="category-details">
+    <div class="details-header">
+      <span class="swatch" [style.background]="details.slice.color"></span>
+      <h4>{{ details.slice.label }}</h4>
+      <span class="details-amount">{{ details.slice.amount | number: '1.2-2' }}</span>
+      <button mat-icon-button type="button" title="Close" (click)="selectedCategory.set(null)">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    @if (details.products.length) {
+      <h5>Products from receipts</h5>
+      <table class="details-table">
+        <thead>
+        <tr>
+          <th>Product</th>
+          <th class="number">Items</th>
+          <th class="number">Spent</th>
+        </tr>
+        </thead>
+        <tbody>
+          @for (product of details.products; track $index) {
+            <tr>
+              <td>
+                {{ product.name }}
+                @if (!product.productId) {
+                  <span class="unmatched">not in Products</span>
+                }
+              </td>
+              <td class="number">{{ product.itemCount }}</td>
+              <td class="number">{{ product.amount | number: '1.2-2' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    @if (details.transactions.length) {
+      <h5>Transactions without receipt</h5>
+      <table class="details-table">
+        <thead>
+        <tr>
+          <th class="nowrap">Date</th>
+          <th>Counterparty</th>
+          <th>Description</th>
+          <th class="number">Spent</th>
+        </tr>
+        </thead>
+        <tbody>
+          @for (transaction of details.transactions; track transaction.id) {
+            <tr>
+              <td class="nowrap">{{ transaction.transactionDate | date: 'dd.MM.yyyy' }}</td>
+              <td>{{ transaction.counterparty }}</td>
+              <td class="description" [title]="transaction.description ?? ''">{{ transaction.description }}</td>
+              <td class="number">{{ transaction.amount | number: '1.2-2' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </section>
+}
+
+<h3 class="products-title">Products</h3>
+@if (totalSpent() !== null) {
+  <p class="total">Spent on receipt items: <strong>{{ totalSpent() | number: '1.2-2' }}</strong></p>
+}
+
+<table mat-table matSort [dataSource]="dataSource" class="statistics-table">
+  <ng-container matColumnDef="name">
+    <th mat-header-cell *matHeaderCellDef mat-sort-header>Product</th>
+    <td mat-cell *matCellDef="let product" class="name">
+      {{ product.name }}
+      @if (!product.productId) {
+        <span class="unmatched">not in Products</span>
+      }
+    </td>
+  </ng-container>
+
+  <ng-container matColumnDef="totalSpent">
+    <th mat-header-cell *matHeaderCellDef mat-sort-header arrowPosition="before" class="number">Spent</th>
+    <td mat-cell *matCellDef="let product" class="number">{{ product.totalSpent | number: '1.2-2' }}</td>
+  </ng-container>
+
+  <ng-container matColumnDef="purchaseCount">
+    <th mat-header-cell *matHeaderCellDef mat-sort-header arrowPosition="before" class="number">Receipts</th>
+    <td mat-cell *matCellDef="let product" class="number">{{ product.purchaseCount }}</td>
+  </ng-container>
+
+  <ng-container matColumnDef="quantity">
+    <th mat-header-cell *matHeaderCellDef mat-sort-header arrowPosition="before" class="number">Quantity</th>
+    <td mat-cell *matCellDef="let product" class="number">{{ product.quantity | number: '1.0-3' }}</td>
+  </ng-container>
+
+  <ng-container matColumnDef="averageUnitPrice">
+    <th mat-header-cell *matHeaderCellDef mat-sort-header arrowPosition="before" class="number">Avg unit price</th>
+    <td mat-cell *matCellDef="let product" class="number">{{ product.averageUnitPrice | number: '1.2-2' }}</td>
+  </ng-container>
+
+  <ng-container matColumnDef="minUnitPrice">
+    <th mat-header-cell *matHeaderCellDef mat-sort-header arrowPosition="before" class="number">Min unit price</th>
+    <td mat-cell *matCellDef="let product" class="number">{{ product.minUnitPrice | number: '1.2-2' }}</td>
+  </ng-container>
+
+  <ng-container matColumnDef="maxUnitPrice">
+    <th mat-header-cell *matHeaderCellDef mat-sort-header arrowPosition="before" class="number">Max unit price</th>
+    <td mat-cell *matCellDef="let product" class="number">{{ product.maxUnitPrice | number: '1.2-2' }}</td>
+  </ng-container>
+
+  <tr mat-header-row *matHeaderRowDef="columns"></tr>
+  <tr mat-row *matRowDef="let row; columns: columns"></tr>
+  <tr class="mat-row" *matNoDataRow>
+    <td class="mat-cell" [attr.colspan]="columns.length">No purchases in the selected wallets and period.</td>
+  </tr>
+</table>

@@ -14,6 +14,7 @@ import pl.madzierski.daniel.wallet.WalletQueryRepository;
 import pl.madzierski.daniel.wallet.model.WalletQuery;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -96,6 +97,37 @@ public class TransactionFacade {
     void deleteTransaction(AuthenticatedUser user, UUID transactionId) {
         findAccessible(user, transactionId);
         transactionRepository.deleteById(transactionId);
+    }
+
+    public List<CategorySpendingDto> findCategorySpending(AuthenticatedUser user, Collection<UUID> walletIds, LocalDate from, LocalDate to) {
+        if (walletIds.isEmpty()) return List.of();
+        List<BankTransactionDto> expenses = transactionQueryRepository.findAllByWallets(walletIds, user.id(), from, to).stream()
+            .filter(transaction -> transaction.amount().signum() < 0)
+            .toList();
+        Map<UUID, List<ReceiptItemAmount>> items = receiptFacade.findPreferredItemAmounts(user,
+            expenses.stream().map(BankTransactionDto::receiptId).filter(Objects::nonNull).toList());
+        Map<UUID, UUID> categoryIds = productDictFacade.findCategoryIdsByProductIds(items.values().stream()
+            .flatMap(List::stream).map(ReceiptItemAmount::productId).filter(Objects::nonNull).collect(Collectors.toSet()));
+        List<CategorySpendingDto> spending = new ArrayList<>();
+        expenses.forEach(transaction -> {
+            List<ReceiptItemAmount> pricedItems = transaction.receiptId() == null ? List.of()
+                : items.getOrDefault(transaction.receiptId(), List.of()).stream().filter(item -> item.totalPrice() != null).toList();
+            if (pricedItems.isEmpty()) {
+                spending.add(new CategorySpendingDto(transaction.categoryId(), transaction.amount().negate(), transaction.id(),
+                    transaction.transactionDate(), counterparty(transaction), transaction.description(), false, null, null));
+                return;
+            }
+            pricedItems
+                .forEach(item -> spending.add(new CategorySpendingDto(item.productId() == null ? null : categoryIds.get(item.productId()),
+                    item.totalPrice(), transaction.id(), transaction.transactionDate(), counterparty(transaction), transaction.description(),
+                    true, item.productId(), item.name())));
+        });
+        return spending;
+    }
+
+    private static String counterparty(BankTransactionDto transaction) {
+        return transaction.recipientName() != null && !transaction.recipientName().isBlank()
+            ? transaction.recipientName() : transaction.senderName();
     }
 
     private Map<UUID, Map<UUID, BigDecimal>> receiptCategoryAmounts(AuthenticatedUser user, Collection<BankTransactionDto> transactions) {
