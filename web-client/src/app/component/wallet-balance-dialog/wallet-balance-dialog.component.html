@@ -1,0 +1,12 @@
+<h2 mat-dialog-title>Set balance</h2>
+<mat-dialog-content>
+  <p>Set the current balance of the wallet. Transactions imported or deleted later change it from this amount.</p>
+  <mat-form-field class="w-100">
+    <mat-label>Balance</mat-label>
+    <input matInput type="number" step="0.01" cdkFocusInitial [(ngModel)]="balance" (keydown.enter)="save()"/>
+  </mat-form-field>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" [mat-dialog-close]="undefined">Cancel</button>
+  <button mat-flat-button type="button" [disabled]="balance === null" (click)="save()">Save</button>
+</mat-dialog-actions>

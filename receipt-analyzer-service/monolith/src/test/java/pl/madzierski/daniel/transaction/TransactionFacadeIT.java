@@ -12,6 +12,7 @@ import pl.madzierski.daniel.transaction.model.ImportTransactionsResponse;
 import pl.madzierski.daniel.transaction.model.UpdateTransactionCategoryRequest;
 import pl.madzierski.daniel.user.model.AuthenticatedUser;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
@@ -170,6 +171,32 @@ class TransactionFacadeIT extends IntegrationTest {
     }
 
     @Test
+    void walletBalanceChangesWithImportedAndDeletedTransactionsButNotWithReceipts() {
+        jdbcTemplate.update("UPDATE wallet SET balance = 1000.00 WHERE id = ?", walletId);
+        importSample();
+        flush();
+        BigDecimal imported = transactionsSum();
+        assertThat(imported).isNotEqualByComparingTo("0");
+        assertThat(balance()).isEqualByComparingTo(imported.add(new BigDecimal("1000.00")));
+
+        importSample();
+        flush();
+        assertThat(balance()).isEqualByComparingTo(imported.add(new BigDecimal("1000.00")));
+
+        UUID transactionId = transactions().getFirst().id();
+        UUID receiptId = insertReceipt(walletId, null, "Biedronka");
+        transactionFacade.attachReceipt(user, transactionId, new AttachReceiptRequest(receiptId, version("bank_transaction", transactionId)));
+        flush();
+        assertThat(balance()).isEqualByComparingTo(imported.add(new BigDecimal("1000.00")));
+
+        BigDecimal deleted = jdbcTemplate.queryForObject(
+            "SELECT amount FROM bank_transaction WHERE id = ?", BigDecimal.class, transactionId);
+        transactionFacade.deleteTransaction(user, transactionId);
+        flush();
+        assertThat(balance()).isEqualByComparingTo(imported.add(new BigDecimal("1000.00")).subtract(deleted));
+    }
+
+    @Test
     void someoneElsesTransactionIsNotFound() {
         UUID transactionId = firstTransactionId();
         AuthenticatedUser stranger = new AuthenticatedUser(createUser("stranger"));
@@ -252,6 +279,15 @@ class TransactionFacadeIT extends IntegrationTest {
 
         assertThat(transaction(transactionId).receiptCategories()).isEmpty();
         assertThat(transaction(transactionId).categoryId()).isEqualTo(ownId);
+    }
+
+    private BigDecimal balance() {
+        return jdbcTemplate.queryForObject("SELECT balance FROM wallet WHERE id = ?", BigDecimal.class, walletId);
+    }
+
+    private BigDecimal transactionsSum() {
+        return jdbcTemplate.queryForObject("SELECT SUM(amount) FROM bank_transaction WHERE wallet_id = ?",
+            BigDecimal.class, walletId);
     }
 
     private ImportTransactionsResponse importSample() {

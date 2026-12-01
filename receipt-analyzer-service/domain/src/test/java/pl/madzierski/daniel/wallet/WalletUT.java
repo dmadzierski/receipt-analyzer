@@ -8,6 +8,7 @@ import pl.madzierski.daniel.exception.AppIllegalStateException;
 import pl.madzierski.daniel.exception.AppIllegalStateExceptionMessages;
 import pl.madzierski.daniel.user.model.UserQuery;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,5 +34,53 @@ class WalletUT {
         assertThatThrownBy(() -> Wallet.create(name, new UserQuery(UUID.randomUUID())))
             .isInstanceOf(AppIllegalStateException.class)
             .hasFieldOrPropertyWithValue("type", AppIllegalStateExceptionMessages.BLANK_NAME);
+    }
+
+    @Test
+    void renameTrimsNewName() {
+        Wallet wallet = Wallet.create("Home", new UserQuery(UUID.randomUUID()));
+
+        wallet.rename("  Savings ");
+
+        assertThat(wallet.getName()).isEqualTo("Savings");
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = "   ")
+    void renameNeedsName(String name) {
+        Wallet wallet = Wallet.create("Home", new UserQuery(UUID.randomUUID()));
+
+        assertThatThrownBy(() -> wallet.rename(name))
+            .isInstanceOf(AppIllegalStateException.class)
+            .hasFieldOrPropertyWithValue("type", AppIllegalStateExceptionMessages.BLANK_NAME);
+    }
+
+    @Test
+    void newWalletHasZeroBalance() {
+        assertThat(Wallet.create("Home", new UserQuery(UUID.randomUUID())).getBalance()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void balanceCanBeSetAndChangedByAmounts() {
+        Wallet wallet = Wallet.create("Home", new UserQuery(UUID.randomUUID()));
+
+        wallet.setBalance(new BigDecimal("100.00"));
+        wallet.changeBalance(new BigDecimal("-30.50"));
+        wallet.changeBalance(new BigDecimal("5.25"));
+
+        assertThat(wallet.getBalance()).isEqualByComparingTo("74.75");
+    }
+
+    @Test
+    void balanceIsRequired() {
+        Wallet wallet = Wallet.create("Home", new UserQuery(UUID.randomUUID()));
+
+        assertThatThrownBy(() -> wallet.setBalance(null))
+            .isInstanceOf(AppIllegalStateException.class)
+            .hasFieldOrPropertyWithValue("type", AppIllegalStateExceptionMessages.BALANCE_REQUIRED);
+        assertThatThrownBy(() -> wallet.changeBalance(null))
+            .isInstanceOf(AppIllegalStateException.class)
+            .hasFieldOrPropertyWithValue("type", AppIllegalStateExceptionMessages.BALANCE_REQUIRED);
     }
 }

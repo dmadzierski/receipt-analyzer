@@ -30,3 +30,13 @@ table {
 .mat-mdc-row:hover .mat-mdc-cell {
   border-color: currentColor;
 }
+
+.balance {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.negative {
+  color: #c62828;
+}

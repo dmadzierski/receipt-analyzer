@@ -15,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import pl.madzierski.daniel.IntegrationTest;
 import pl.madzierski.daniel.wallet.event.WalletChanged;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -49,7 +50,7 @@ class EventExternalizationIT extends IntegrationTest {
     void committedEventIsSentToKafkaAsEnvelopeAndRemovedFromRegistry() {
         UUID walletId = UUID.randomUUID();
         new TransactionTemplate(transactionManager).executeWithoutResult(status ->
-            eventPublisher.publish(new WalletChanged(walletId, 1, UUID.randomUUID(), "Home", LocalDateTime.now())));
+            eventPublisher.publish(new WalletChanged(walletId, 1, UUID.randomUUID(), "Home", LocalDateTime.now(), BigDecimal.ZERO)));
 
         PublishedEvent published = envelopeOf(recordsOf(walletId, 1).getFirst());
 
@@ -64,7 +65,7 @@ class EventExternalizationIT extends IntegrationTest {
     @Test
     void eventOfRolledBackTransactionIsNeverRegistered() {
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            eventPublisher.publish(new WalletChanged(UUID.randomUUID(), 1, UUID.randomUUID(), "Home", LocalDateTime.now()));
+            eventPublisher.publish(new WalletChanged(UUID.randomUUID(), 1, UUID.randomUUID(), "Home", LocalDateTime.now(), BigDecimal.ZERO));
             status.setRollbackOnly();
         });
 

@@ -1,3 +1,43 @@
+.balance {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  margin-bottom: 8px;
+}
+
+.balance-label {
+  color: #6b6b66;
+}
+
+.balance-value {
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.balance-value.negative {
+  color: #c62828;
+}
+
+.name-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.name-field {
+  flex: 1;
+}
+
+.name-row button {
+  margin-top: 8px;
+}
+
+.balance button {
+  margin-left: 8px;
+}
+
 .content {
   flex-direction: row;
 }

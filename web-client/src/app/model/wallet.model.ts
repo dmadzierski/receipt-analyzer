@@ -7,6 +7,7 @@ export interface GetWalletListResponse {
 export interface GetWalletListResponseItem {
   id: string;
   name: string;
+  balance: number;
 }
 
 export class AddWalletData {
@@ -22,7 +23,13 @@ export interface AddWalletResponse {
 
 export interface WalletDetails {
   id: string;
+  version: number;
   name: string;
+  balance: number;
+}
+
+export interface UpdateWalletBalanceResponse {
+  id: string;
 }
 
 export interface WalletReceiptsResponse {

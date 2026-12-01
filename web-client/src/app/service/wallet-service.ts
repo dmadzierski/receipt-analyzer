@@ -6,6 +6,7 @@ import {
   AddWalletResponse,
   GetWalletListResponse,
   GetWalletListResponseItem,
+  UpdateWalletBalanceResponse,
   WalletDetails
 } from '../model/wallet.model';
 
@@ -39,5 +40,15 @@ export class WalletService {
       `/api/wallets/${walletId}`
     )
 
+  }
+
+  updateWallet(walletId: string, name: string, version: number) {
+    return this.httpClient.put<UpdateWalletBalanceResponse>(`/api/wallets/${walletId}`, {name, version})
+      .pipe(tap(() => this.loadWallets()));
+  }
+
+  updateBalance(walletId: string, balance: number, version: number) {
+    return this.httpClient.put<UpdateWalletBalanceResponse>(`/api/wallets/${walletId}/balance`, {balance, version})
+      .pipe(tap(() => this.loadWallets()));
   }
 }

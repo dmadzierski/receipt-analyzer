@@ -22,11 +22,15 @@ import {ProductCategoryService} from '../service/product-category.service';
 import {ProductCategory} from '../model/product-category.model';
 import {AttachReceiptDialogComponent} from '../component/attach-receipt-dialog/attach-receipt-dialog.component';
 import {ConfirmDialogComponent} from '../component/confirm-dialog/confirm-dialog.component';
+import {isVersionConflict} from '../error/version-conflict';
+import {WalletBalanceDialogComponent} from '../component/wallet-balance-dialog/wallet-balance-dialog.component';
+import {DecimalPipe} from '@angular/common';
 
 
 @Component({
   selector: 'app-wallet-details',
   imports: [
+    DecimalPipe,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
@@ -45,8 +49,12 @@ import {ConfirmDialogComponent} from '../component/confirm-dialog/confirm-dialog
 export class WalletDetailsComponent implements OnInit {
   public wallet: WalletDetails = {
     id: '',
-    name: ''
+    version: 0,
+    name: '',
+    balance: 0
   };
+  public editingName = false;
+  public nameDraft = '';
   public receipts: WalletReceipt[] = [];
   public transactions: WalletTransaction[] = [];
   public categories: ProductCategory[] = [];
@@ -78,12 +86,55 @@ export class WalletDetailsComponent implements OnInit {
       const walletId = params.get('walletId');
       if (walletId != null) {
         this.walletId = walletId;
-        this.walletService.getWalletDetails(walletId).subscribe((res) => {
-          this.wallet = res;
-        });
+        this.editingName = false;
+        this.loadDetails();
         this.loadMonth();
       }
     })
+  }
+
+  saveName(): void {
+    const name = this.nameDraft.trim();
+    if (!this.editingName || !name) {
+      return;
+    }
+    if (name === this.wallet.name) {
+      this.cancelName();
+      return;
+    }
+    this.walletService.updateWallet(this.walletId, name, this.wallet.version).subscribe({
+      next: () => {
+        this.editingName = false;
+        this.loadDetails();
+      },
+      error: (error: unknown) => {
+        if (isVersionConflict(error)) {
+          this.editingName = false;
+          this.loadDetails();
+        }
+      }
+    });
+  }
+
+  cancelName(): void {
+    this.editingName = false;
+    this.nameDraft = this.wallet.name;
+  }
+
+  openBalanceDialog(): void {
+    this.dialog.open(WalletBalanceDialogComponent, {data: {balance: this.wallet.balance}, width: '400px'})
+      .afterClosed()
+      .subscribe((balance?: number) => {
+        if (balance === undefined || balance === null) {
+          return;
+        }
+        this.walletService.updateBalance(this.walletId, balance, this.wallet.version).subscribe({
+          next: () => this.loadDetails(),
+          error: (error: unknown) => {
+            if (isVersionConflict(error)) this.loadDetails();
+          }
+        });
+      });
   }
 
   monthLabel(): string {
@@ -120,6 +171,7 @@ export class WalletDetailsComponent implements OnInit {
         this.importing = false;
         this.snackBar.open(`Imported ${res.imported}, skipped ${res.skipped}`, 'OK', {duration: 4000});
         this.loadTransactions(this.walletId);
+        this.loadDetails();
       },
       error: () => this.importing = false,
     });
@@ -168,9 +220,20 @@ export class WalletDetailsComponent implements OnInit {
       },
     }).afterClosed().subscribe((confirmed: boolean) => {
       if (confirmed) {
-        this.transactionService.deleteTransaction(transaction.id).subscribe(() => this.loadTransactions(this.walletId));
+        this.transactionService.deleteTransaction(transaction.id).subscribe(() => {
+          this.loadTransactions(this.walletId);
+          this.loadDetails();
+        });
       }
     });
+  }
+
+  private loadDetails(): void {
+    this.walletService.getWalletDetails(this.walletId).subscribe((res) => {
+      this.wallet = res;
+      if (!this.editingName) this.nameDraft = res.name;
+    });
+    this.walletService.loadWallets();
   }
 
   private loadReceipts(walletId: string): void {

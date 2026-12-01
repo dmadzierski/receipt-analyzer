@@ -17,6 +17,13 @@
     <td *matCellDef="let element" mat-cell> {{ element.name }}</td>
   </ng-container>
 
+  <ng-container matColumnDef="balance">
+    <th *matHeaderCellDef mat-header-cell class="balance">Balance</th>
+    <td *matCellDef="let element" mat-cell class="balance" [class.negative]="element.balance < 0">
+      {{ element.balance | number: '1.2-2' }}
+    </td>
+  </ng-container>
+
   <tr *matHeaderRowDef="displayedColumns" mat-header-row></tr>
   <tr (click)="toReceipts(row)" *matRowDef="let row; columns: displayedColumns;" mat-row></tr>
 </table>

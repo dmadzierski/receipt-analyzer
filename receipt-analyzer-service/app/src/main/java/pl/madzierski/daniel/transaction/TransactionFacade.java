@@ -38,11 +38,15 @@ public class TransactionFacade {
         List<String> importKeys = TransactionImportKeys.of(parsed);
         Set<String> existing = transactionRepository.findExistingImportKeys(walletId, importKeys);
         int imported = 0;
+        BigDecimal balanceChange = BigDecimal.ZERO;
         for (int i = 0; i < parsed.size(); i++) {
             if (existing.contains(importKeys.get(i))) continue;
-            transactionRepository.save(BankTransaction.create(parsed.get(i), importKeys.get(i), new WalletQuery(walletId), user.toUserQuery()));
+            BankTransaction transaction = BankTransaction.create(parsed.get(i), importKeys.get(i), new WalletQuery(walletId), user.toUserQuery());
+            transactionRepository.save(transaction);
+            balanceChange = balanceChange.add(transaction.getAmount());
             imported++;
         }
+        if (imported > 0) walletFacade.changeBalance(walletId, balanceChange);
         return new ImportTransactionsResponse(imported, parsed.size() - imported);
     }
 
@@ -95,8 +99,9 @@ public class TransactionFacade {
 
     @Transactional
     void deleteTransaction(AuthenticatedUser user, UUID transactionId) {
-        findAccessible(user, transactionId);
+        BankTransaction transaction = findAccessible(user, transactionId);
         transactionRepository.deleteById(transactionId);
+        walletFacade.changeBalance(transaction.getWallet().id(), transaction.getAmount().negate());
     }
 
     public List<CategorySpendingDto> findCategorySpending(AuthenticatedUser user, Collection<UUID> walletIds, LocalDate from, LocalDate to) {

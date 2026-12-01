@@ -8,6 +8,7 @@ import pl.madzierski.daniel.wallet.event.WalletChanged;
 final class WalletEventMapper {
 
     static WalletChanged changed(Wallet wallet) {
-        return new WalletChanged(wallet.getId(), wallet.getVersion(), wallet.getOwner().id(), wallet.getName(), wallet.getCreatedDate());
+        return new WalletChanged(wallet.getId(), wallet.getVersion(), wallet.getOwner().id(), wallet.getName(), wallet.getCreatedDate(),
+            wallet.getBalance());
     }
 }
