@@ -5,6 +5,7 @@ services:
   postgres:
     image: postgres:17
     container_name: postgres
+    restart: always
     environment:
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
@@ -53,9 +54,10 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000;echo -e 'GET /auth/health/ready HTTP/1.1\r\nHost: 
       localhost:9000\r\nConnection: close\r\n\r\n' >&3;cat <&3 | grep -q '\"status\": \"UP\"' && exit 0 || exit 1"]
-      interval: 30s
+      interval: 10s
       timeout: 10s
-      retries: 3
+      retries: 12
+      start_period: 90s
     ports:
       - "8091:8080"
     networks:
@@ -64,7 +66,7 @@ services:
   nginx:
     image: nginx:1.29.3
     container_name: nginx
-    restart: on-failure
+    restart: always
     ports:
       - "9002:80"
     volumes:
@@ -133,6 +135,7 @@ services:
       context: ../receipt-analyzer-service
       dockerfile: ../receipt-analyzer-service/Dockerfile
     container_name: receipt-analyzer-service
+    restart: always
     ports:
       - "8090:8090"
       - "5005:5005"
