@@ -5,6 +5,7 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import pl.madzierski.daniel.digitization.ReceiptResolverStrategyType;
 import pl.madzierski.daniel.receipt.event.RevisionChanged;
+import pl.madzierski.daniel.receipt.model.ReceiptItemAmount;
 import pl.madzierski.daniel.receipt.model.ReceiptItemDto;
 import pl.madzierski.daniel.receipt.model.ReceiptRevisionDto;
 
@@ -43,6 +44,10 @@ public record MongoRevision(@Id UUID id, long version, @Indexed UUID receiptId, 
     Set<UUID> productIds() {
         if (resolver == ReceiptResolverStrategyType.USER) return Set.of();
         return items.stream().map(Item::productId).filter(Objects::nonNull).collect(Collectors.toSet());
+    }
+
+    List<ReceiptItemAmount> itemAmounts() {
+        return items.stream().map(item -> new ReceiptItemAmount(item.productId(), item.totalPrice())).toList();
     }
 
     List<ReceiptItemDto> toItemDtos(Map<UUID, String> productNames) {

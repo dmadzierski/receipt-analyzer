@@ -21,6 +21,7 @@ import pl.madzierski.daniel.user.model.AuthenticatedUser;
 import pl.madzierski.daniel.wallet.WalletFacade;
 import pl.madzierski.daniel.wallet.WalletQueryRepository;
 
+import java.time.YearMonth;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -42,6 +43,7 @@ public class ReceiptFacade {
     private final WalletQueryRepository walletQueryRepository;
     private final WalletFacade walletFacade;
     private final StoreFacade storeFacade;
+    private final List<ReceiptLinks> receiptLinks;
 
     @Transactional
     CreateReceiptResponse addReceipt(AuthenticatedUser user, List<byte[]> files, CreateReceiptRequest body) {
@@ -74,10 +76,25 @@ public class ReceiptFacade {
             fileGroupQueryRepository.findAllByReceiptId(receiptId), items, revisions, store);
     }
 
-    GetWalletReceiptsResponse getWalletReceipts(AuthenticatedUser user, UUID walletId) {
+    GetWalletReceiptsResponse getWalletReceipts(AuthenticatedUser user, UUID walletId, YearMonth month) {
+        walletQueryRepository.getWalletDetails(walletId, user.id())
+            .orElseThrow(() -> new AppRuntimeException(AppRuntimeExceptionMessages.WALLET_NOT_FOUND));
+        return withStores(receiptQueryRepository.getWalletReceipts(walletId,
+            month.atDay(1).atStartOfDay(), month.plusMonths(1).atDay(1).atStartOfDay()));
+    }
+
+    GetWalletReceiptsResponse getAttachableReceipts(AuthenticatedUser user, UUID walletId) {
         walletQueryRepository.getWalletDetails(walletId, user.id())
             .orElseThrow(() -> new AppRuntimeException(AppRuntimeExceptionMessages.WALLET_NOT_FOUND));
         Collection<WalletReceiptDto> receipts = receiptQueryRepository.getWalletReceipts(walletId);
+        List<UUID> receiptIds = receipts.stream().map(WalletReceiptDto::id).toList();
+        Set<UUID> attached = receiptLinks.stream()
+            .flatMap(links -> links.attachedReceiptIds(receiptIds).stream())
+            .collect(Collectors.toSet());
+        return withStores(receipts.stream().filter(receipt -> !attached.contains(receipt.id())).toList());
+    }
+
+    private GetWalletReceiptsResponse withStores(Collection<WalletReceiptDto> receipts) {
         Set<UUID> storeIds = receipts.stream()
             .map(WalletReceiptDto::storeId)
             .filter(Objects::nonNull)
@@ -212,9 +229,26 @@ public class ReceiptFacade {
     void deleteReceipt(AuthenticatedUser user, UUID receiptId) {
         receiptRepository.findAccessible(receiptId, user.toUserQuery())
             .orElseThrow(() -> new AppRuntimeException(AppRuntimeExceptionMessages.RECEIPT_NOT_FOUND));
+        receiptLinks.forEach(links -> links.receiptDeleted(receiptId));
         revisionRepository.deleteAllByReceiptId(receiptId);
         fileFacade.deleteFileGroupsByReceiptId(receiptId);
         receiptRepository.deleteById(receiptId);
+    }
+
+    public Map<UUID, String> findReceiptNames(AuthenticatedUser user, Collection<UUID> receiptIds) {
+        if (receiptIds.isEmpty()) return Map.of();
+        return receiptQueryRepository.findNamesByIds(receiptIds, user.id());
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isReceiptInWallet(AuthenticatedUser user, UUID receiptId, UUID walletId) {
+        return receiptRepository.findAccessible(receiptId, user.toUserQuery())
+            .map(receipt -> receipt.getWallet().id().equals(walletId))
+            .orElse(false);
+    }
+
+    public Map<UUID, List<ReceiptItemAmount>> findPreferredItemAmounts(AuthenticatedUser user, Collection<UUID> receiptIds) {
+        return receiptItemQueryRepository.findPreferredItemAmounts(receiptIds, user.id());
     }
 
     @Transactional

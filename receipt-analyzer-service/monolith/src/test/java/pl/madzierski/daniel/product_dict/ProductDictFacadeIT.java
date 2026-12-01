@@ -69,7 +69,7 @@ class ProductDictFacadeIT extends IntegrationTest {
         UUID aliasId = insertAlias(productId, "Cebula");
         flush();
         UpdateProductDictListRequest stale = new UpdateProductDictListRequest(List.of(new UpdateProductDict(
-            version("product", productId), "Cebula biała", List.of(), List.of(productId), Set.of(aliasId))));
+            version("product", productId), "Cebula biała", null, List.of(productId), Set.of(aliasId))));
         productDictFacade.updateProductDict(stale);
         flush();
 
@@ -109,6 +109,20 @@ class ProductDictFacadeIT extends IntegrationTest {
     }
 
     @Test
+    void categoryUsedByTransactionCannotBeDeleted() {
+        UUID categoryId = productDictFacade.addProductCategory(new CreateProductCategoryRequest("Paliwo")).id();
+        flush();
+        UUID userId = jdbcTemplate.queryForObject("SELECT id FROM app_user WHERE user_sub = ?", UUID.class, USER_SUB);
+        UUID walletId = createWallet(userId, "Konto");
+        jdbcTemplate.update(
+            "INSERT INTO bank_transaction (id, created_date, wallet_id, owner_id, transaction_date, amount, import_key, category_id) "
+                + "VALUES (gen_random_uuid(), now(), ?, ?, CURRENT_DATE, -100, 'key', ?)",
+            walletId, userId, categoryId);
+
+        assertError(() -> productDictFacade.deleteProductCategory(categoryId), AppRuntimeExceptionMessages.PRODUCT_CATEGORY_IN_USE);
+    }
+
+    @Test
     void mergingProductsKeepsChosenAliasesAndMovesItemsAndCategoriesToPrimaryProduct() {
         UUID categoryId = productDictFacade.addProductCategory(new CreateProductCategoryRequest("Nabiał")).id();
         UUID primaryId = insertProduct("Mleko");
@@ -125,7 +139,7 @@ class ProductDictFacadeIT extends IntegrationTest {
         flush();
 
         productDictFacade.updateProductDict(new UpdateProductDictListRequest(List.of(new UpdateProductDict(
-            version("product", primaryId), "Mleko", List.of(categoryId), List.of(primaryId, secondId, thirdId), Set.of(primaryAliasId, keptAliasId, thirdAliasId)))));
+            version("product", primaryId), "Mleko", categoryId, List.of(primaryId, secondId, thirdId), Set.of(primaryAliasId, keptAliasId, thirdAliasId)))));
         flush();
 
         assertThat(count("SELECT count(*) FROM product WHERE id IN (?, ?)", secondId, thirdId)).isZero();
@@ -139,14 +153,13 @@ class ProductDictFacadeIT extends IntegrationTest {
         assertThat(merged.name()).isEqualTo("Mleko");
         assertThat(merged.aliases()).extracting(GetProductDictListResponse.ProductDict.Alias::alias)
             .containsExactlyInAnyOrder("Mleko", "Mleko 3,2% 1l", "MlekoŁaciate1l", "MlekoUHT2%");
-        assertThat(merged.productCategories()).extracting(GetProductDictListResponse.ProductDict.ProductCategory::name)
-            .containsExactly("Nabiał");
+        assertThat(merged.productCategory().name()).isEqualTo("Nabiał");
     }
 
     @Test
     void mergingIntoUnknownProductFails() {
         UpdateProductDictListRequest request = new UpdateProductDictListRequest(List.of(new UpdateProductDict(
-            version("product", UNKNOWN_ID), "Cebula", List.of(), List.of(UNKNOWN_ID), Set.of())));
+            version("product", UNKNOWN_ID), "Cebula", null, List.of(UNKNOWN_ID), Set.of())));
 
         assertError(() -> productDictFacade.updateProductDict(request), AppRuntimeExceptionMessages.PRODUCT_NOT_FOUND);
     }
@@ -160,7 +173,7 @@ class ProductDictFacadeIT extends IntegrationTest {
         assertError(() -> productDictFacade.deleteProductCategory(UNKNOWN_ID),
             AppRuntimeExceptionMessages.PRODUCT_CATEGORY_NOT_FOUND);
         assertError(() -> productDictFacade.updateProductDict(new UpdateProductDictListRequest(List.of(
-                new UpdateProductDict(version("product", productId), "Cebula", List.of(UNKNOWN_ID), List.of(productId), Set.of())))),
+                new UpdateProductDict(version("product", productId), "Cebula", UNKNOWN_ID, List.of(productId), Set.of())))),
             AppRuntimeExceptionMessages.PRODUCT_CATEGORY_NOT_FOUND);
     }
 
@@ -171,7 +184,7 @@ class ProductDictFacadeIT extends IntegrationTest {
         flush();
 
         productDictFacade.updateProductDict(new UpdateProductDictListRequest(List.of(new UpdateProductDict(
-            version("product", productId), "Cebula Biała", List.of(), List.of(productId), Set.of(aliasId)))));
+            version("product", productId), "Cebula Biała", null, List.of(productId), Set.of(aliasId)))));
         flush();
 
         assertThat(jdbcTemplate.queryForObject("SELECT name FROM product WHERE id = ?", String.class, productId)).isEqualTo("Cebula Biała");
@@ -179,9 +192,9 @@ class ProductDictFacadeIT extends IntegrationTest {
     }
 
     @Test
-    void updatingProductReplacesItsCategories() {
+    void updatingProductReplacesItsCategory() {
         UUID vegetablesId = productDictFacade.addProductCategory(new CreateProductCategoryRequest("Warzywa")).id();
-        UUID organicId = productDictFacade.addProductCategory(new CreateProductCategoryRequest("Eko")).id();
+        UUID spicesId = productDictFacade.addProductCategory(new CreateProductCategoryRequest("Przyprawy")).id();
         flush();
         UUID productId = insertProduct("Cebula");
         UUID aliasId = insertAlias(productId, "Cebula");
@@ -189,12 +202,12 @@ class ProductDictFacadeIT extends IntegrationTest {
         flush();
 
         productDictFacade.updateProductDict(new UpdateProductDictListRequest(List.of(new UpdateProductDict(
-            version("product", productId), "Cebula", List.of(organicId), List.of(productId), Set.of(aliasId)))));
+            version("product", productId), "Cebula", spicesId, List.of(productId), Set.of(aliasId)))));
         flush();
 
-        assertThat(jdbcTemplate.queryForList(
-            "SELECT c.name FROM product_category_mapping m JOIN product_category c ON c.id = m.category_id WHERE m.product_id = ?",
-            String.class, productId)).containsExactly("Eko");
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT c.name FROM product p JOIN product_category c ON c.id = p.category_id WHERE p.id = ?",
+            String.class, productId)).isEqualTo("Przyprawy");
     }
 
     @Test
@@ -216,8 +229,8 @@ class ProductDictFacadeIT extends IntegrationTest {
         flush();
 
         productDictFacade.updateProductDict(new UpdateProductDictListRequest(List.of(
-            new UpdateProductDict(version("product", milkId), "Mleko", List.of(), List.of(milkId, otherMilkId), Set.of(milkAliasId, otherMilkAliasId)),
-            new UpdateProductDict(version("product", breadId), "Chleb", List.of(), List.of(breadId, otherBreadId), Set.of(breadAliasId, otherBreadAliasId)))));
+            new UpdateProductDict(version("product", milkId), "Mleko", null, List.of(milkId, otherMilkId), Set.of(milkAliasId, otherMilkAliasId)),
+            new UpdateProductDict(version("product", breadId), "Chleb", null, List.of(breadId, otherBreadId), Set.of(breadAliasId, otherBreadAliasId)))));
         flush();
 
         assertThat(jdbcTemplate.queryForList("SELECT name FROM product", String.class)).containsExactlyInAnyOrder("Mleko", "Chleb", "Cebula");
@@ -236,7 +249,7 @@ class ProductDictFacadeIT extends IntegrationTest {
         flush();
 
         productDictFacade.updateProductDict(new UpdateProductDictListRequest(List.of(new UpdateProductDict(
-            version("product", productId), "  Cebula ", List.of(), List.of(productId), Set.of(keptAliasId)))));
+            version("product", productId), "  Cebula ", null, List.of(productId), Set.of(keptAliasId)))));
         flush();
 
         assertThat(jdbcTemplate.queryForObject("SELECT name FROM product WHERE id = ?", String.class, productId)).isEqualTo("Cebula");
@@ -266,7 +279,7 @@ class ProductDictFacadeIT extends IntegrationTest {
     }
 
     private void assignCategory(UUID productId, UUID categoryId) {
-        jdbcTemplate.update("INSERT INTO product_category_mapping (product_id, category_id) VALUES (?, ?)", productId, categoryId);
+        jdbcTemplate.update("UPDATE product SET category_id = ? WHERE id = ?", categoryId, productId);
     }
 
 }

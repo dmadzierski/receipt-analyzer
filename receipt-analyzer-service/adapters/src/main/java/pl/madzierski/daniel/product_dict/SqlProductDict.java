@@ -12,19 +12,15 @@ import java.util.Set;
 @Setter(AccessLevel.PRIVATE)
 @Entity
 @Table(name = "product")
-@EqualsAndHashCode(callSuper = true, exclude = {"categories", "aliases"})
+@EqualsAndHashCode(callSuper = true, exclude = {"category", "aliases"})
 class SqlProductDict extends VersionedEntity {
 
     @Column(nullable = false, unique = true)
     private String name;
     @Getter(AccessLevel.NONE)
-    @ManyToMany
-    @JoinTable(
-        name = "product_category_mapping",
-        joinColumns = @JoinColumn(name = "product_id"),
-        inverseJoinColumns = @JoinColumn(name = "category_id")
-    )
-    private final Set<SqlProductCategory> categories = new HashSet<>();
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id")
+    private SqlProductCategory category;
     @Getter(AccessLevel.NONE)
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @JoinColumn(name = "product_id", nullable = false)
@@ -41,17 +37,15 @@ class SqlProductDict extends VersionedEntity {
             .stream()
             .map(SqlProductAlias::fromProductAlias)
             .toList());
-        sqlProductDict.categories.addAll(productDict.getProductCategories()
-            .stream()
-            .map(SqlProductCategory::fromProductCategory)
-            .toList());
+        if (productDict.getCategory() != null)
+            sqlProductDict.setCategory(SqlProductCategory.fromProductCategory(productDict.getCategory()));
         return sqlProductDict;
     }
 
     ProductDict toProductDict() {
         return ProductDict.restore(id, version, createdDate, modifiedDate, name,
             aliases.stream().map(SqlProductAlias::toProductAlias).toList(),
-            categories.stream().map(SqlProductCategory::toProductCategory).toList());
+            category == null ? null : category.toProductCategory());
     }
 
 }

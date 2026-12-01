@@ -15,12 +15,12 @@ import java.util.UUID;
 
 interface SqlProductDictRepository extends JpaRepository<SqlProductDict, UUID> {
 
-    @Query("SELECT DISTINCT p FROM SqlProductDict p LEFT JOIN FETCH p.aliases LEFT JOIN FETCH p.categories")
+    @Query("SELECT DISTINCT p FROM SqlProductDict p LEFT JOIN FETCH p.aliases LEFT JOIN FETCH p.category")
     List<SqlProductDict> findAllWithAliasesAndCategories();
 
     long countByIdIn(Collection<UUID> ids);
 
-    @Query("SELECT COUNT(p) > 0 FROM SqlProductDict p JOIN p.categories c WHERE c.id = :productCategoryId")
+    @Query("SELECT COUNT(p) > 0 FROM SqlProductDict p WHERE p.category.id = :productCategoryId")
     boolean isCategoryUsed(UUID productCategoryId);
 }
 

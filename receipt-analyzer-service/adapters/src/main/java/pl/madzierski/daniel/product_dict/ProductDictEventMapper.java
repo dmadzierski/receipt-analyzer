@@ -15,6 +15,6 @@ final class ProductDictEventMapper {
     static ProductDictChanged changed(ProductDict product) {
         return new ProductDictChanged(product.getId(), product.getVersion(), product.getName(),
             product.getAliases().stream().map(alias -> new ProductDictChanged.Alias(alias.getId(), alias.getName())).toList(),
-            product.getProductCategories().stream().map(ProductCategory::getId).toList());
+            product.getCategory() == null ? null : product.getCategory().getId());
     }
 }

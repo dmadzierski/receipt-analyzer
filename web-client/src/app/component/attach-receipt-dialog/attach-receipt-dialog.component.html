@@ -1,0 +1,23 @@
+<h2 mat-dialog-title>Attach receipt</h2>
+<mat-dialog-content>
+  @if (data.receipts.length === 0) {
+    <p>No receipts left to attach in this wallet.</p>
+  } @else {
+    <mat-action-list>
+      @for (receipt of data.receipts; track receipt.id) {
+        <button mat-list-item type="button" [mat-dialog-close]="receipt.id">
+          <span matListItemTitle>{{ receipt.name }}</span>
+          <span matListItemLine>
+            {{ receipt.paymentDate | date: 'dd.MM.yyyy' }}
+            @if (receipt.totalPrice != null) {
+              · {{ receipt.totalPrice | number: '1.2-2' }} PLN
+            }
+          </span>
+        </button>
+      }
+    </mat-action-list>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" [mat-dialog-close]="undefined">Cancel</button>
+</mat-dialog-actions>

@@ -12,6 +12,7 @@ import pl.madzierski.daniel.file_group.MultipartFileMapper;
 import pl.madzierski.daniel.receipt.model.*;
 import pl.madzierski.daniel.user.model.AuthenticatedUser;
 
+import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
 
@@ -34,8 +35,14 @@ class ReceiptController {
     }
 
     @GetMapping
-    ResponseEntity<GetWalletReceiptsResponse> getWalletReceipts(AuthenticatedUser user, @RequestParam UUID walletId) {
-        return ResponseEntity.ok(this.receiptFacade.getWalletReceipts(user, walletId));
+    ResponseEntity<GetWalletReceiptsResponse> getWalletReceipts(AuthenticatedUser user, @RequestParam UUID walletId,
+                                                                @RequestParam YearMonth month) {
+        return ResponseEntity.ok(this.receiptFacade.getWalletReceipts(user, walletId, month));
+    }
+
+    @GetMapping(path = "/attachable")
+    ResponseEntity<GetWalletReceiptsResponse> getAttachableReceipts(AuthenticatedUser user, @RequestParam UUID walletId) {
+        return ResponseEntity.ok(this.receiptFacade.getAttachableReceipts(user, walletId));
     }
 
     @GetMapping(path = {"/{receiptId}"})

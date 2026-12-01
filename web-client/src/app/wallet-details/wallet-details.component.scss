@@ -4,6 +4,7 @@
 
 .left-panel {
   flex: 1;
+  min-width: 0;
 }
 
 .right-panel {
@@ -16,4 +17,34 @@
 
 .icon {
   margin-left: 10px;
+}
+
+.tab-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: 16px 0;
+}
+
+.tab-actions {
+  align-items: center;
+  gap: 12px;
+}
+
+.bank-select {
+  width: 220px;
+}
+
+.month-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.month-label {
+  min-width: 160px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 500;
 }

@@ -1,0 +1,11 @@
+package pl.madzierski.daniel.transaction;
+
+import pl.madzierski.daniel.transaction.model.BankTransactionDto;
+
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.UUID;
+
+public interface TransactionQueryRepository {
+    Collection<BankTransactionDto> findAllByWallet(UUID walletId, UUID ownerId, LocalDate from, LocalDate to);
+}

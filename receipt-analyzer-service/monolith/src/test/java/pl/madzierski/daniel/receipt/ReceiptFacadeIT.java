@@ -29,6 +29,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -361,12 +362,12 @@ class ReceiptFacadeIT extends IntegrationTest {
     }
 
     @Test
-    void learningAliasKeepsCategoriesAndAliasesOfExistingProduct() {
+    void learningAliasKeepsCategoryAndAliasesOfExistingProduct() {
         UUID onionId = createProduct("Cebula", "Cebula", "Cebula czerwona");
         UUID categoryId = jdbcTemplate.queryForObject(
             "INSERT INTO product_category (id, created_date, name) VALUES (gen_random_uuid(), now(), 'Warzywa') RETURNING id",
             UUID.class);
-        jdbcTemplate.update("INSERT INTO product_category_mapping (category_id, product_id) VALUES (?, ?)", categoryId, onionId);
+        jdbcTemplate.update("UPDATE product SET category_id = ? WHERE id = ?", categoryId, onionId);
         UUID originalId = revisionIdOf(createReceiptFromJson());
         UUID copyId = copyRevision(originalId);
         renameItem(copyId, ONION, "Cebula");
@@ -375,8 +376,7 @@ class ReceiptFacadeIT extends IntegrationTest {
         flush();
 
         assertThat(aliasesOf("Cebula")).containsExactlyInAnyOrder("Cebula", "Cebula czerwona", ONION);
-        assertThat(jdbcTemplate.queryForList("SELECT category_id FROM product_category_mapping WHERE product_id = ?",
-            UUID.class, onionId)).containsExactly(categoryId);
+        assertThat(jdbcTemplate.queryForObject("SELECT category_id FROM product WHERE id = ?", UUID.class, onionId)).isEqualTo(categoryId);
     }
 
     @Test
@@ -978,13 +978,13 @@ class ReceiptFacadeIT extends IntegrationTest {
         UUID lidlId = createStore("Lidl", "ul. Testowa 2", "Gniezno");
         UUID biedronkaReceiptId = insertReceipt(walletId, storeId, "Biedronka");
         insertRevision(biedronkaReceiptId, "BIEDRONKA_JSON", "999.99", false, null);
-        insertRevision(biedronkaReceiptId, "USER", "10.00", true, true, LocalDateTime.of(2026, 5, 22, 10, 4));
+        insertRevision(biedronkaReceiptId, "USER", "10.00", true, true, LocalDate.now().atTime(10, 4));
         insertRevision(insertReceipt(walletId, lidlId, "Lidl"), "USER", "20.00", true, true, null);
         insertRevision(insertReceipt(walletId, null, "Bez sklepu"), "USER", "30.00", false, true, null);
         insertReceipt(createWallet(user.id(), "Other"), storeId, "Other wallet");
         flush();
 
-        GetWalletReceiptsResponse receipts = receiptFacade.getWalletReceipts(user, walletId);
+        GetWalletReceiptsResponse receipts = receiptFacade.getWalletReceipts(user, walletId, YearMonth.now());
 
         assertThat(receipts.receipts())
             .extracting(GetWalletReceiptsResponse.Receipt::name, receipt -> receipt.totalPrice().toPlainString(), GetWalletReceiptsResponse.Receipt::isCorrect,
@@ -992,9 +992,26 @@ class ReceiptFacadeIT extends IntegrationTest {
                 receipt -> receipt.store() != null ? receipt.store().brand() : null,
                 receipt -> receipt.store() != null ? receipt.store().city() : null)
             .containsExactlyInAnyOrder(
-                tuple("Biedronka", "10.00", true, LocalDate.of(2026, 5, 22), "Biedronka", "Poznań"),
+                tuple("Biedronka", "10.00", true, LocalDate.now(), "Biedronka", "Poznań"),
                 tuple("Lidl", "20.00", true, null, "Lidl", "Gniezno"),
                 tuple("Bez sklepu", "30.00", false, null, null, null));
+    }
+
+    @Test
+    void listsWalletReceiptsOfOneMonthByPaymentDateOrCreationDate() {
+        UUID mayReceiptId = insertReceipt(walletId, null, "May");
+        insertRevision(mayReceiptId, "USER", "10.00", true, true, LocalDateTime.of(2026, 5, 31, 23, 59));
+        UUID juneReceiptId = insertReceipt(walletId, null, "June");
+        insertRevision(juneReceiptId, "USER", "20.00", true, true, LocalDateTime.of(2026, 6, 1, 0, 0));
+        insertReceipt(walletId, null, "Without payment date");
+        flush();
+
+        assertThat(receiptFacade.getWalletReceipts(user, walletId, YearMonth.of(2026, 5)).receipts())
+            .extracting(GetWalletReceiptsResponse.Receipt::name).containsExactly("May");
+        assertThat(receiptFacade.getWalletReceipts(user, walletId, YearMonth.of(2026, 6)).receipts())
+            .extracting(GetWalletReceiptsResponse.Receipt::name).containsExactly("June");
+        assertThat(receiptFacade.getWalletReceipts(user, walletId, YearMonth.now()).receipts())
+            .extracting(GetWalletReceiptsResponse.Receipt::name).containsExactly("Without payment date");
     }
 
     @Test
@@ -1005,7 +1022,7 @@ class ReceiptFacadeIT extends IntegrationTest {
         insertRevision(receiptId, "USER", "120.00", true, null);
         flush();
 
-        GetWalletReceiptsResponse receipts = receiptFacade.getWalletReceipts(user, walletId);
+        GetWalletReceiptsResponse receipts = receiptFacade.getWalletReceipts(user, walletId, YearMonth.now());
 
         assertThat(receipts.receipts()).singleElement()
             .satisfies(receipt -> assertThat(receipt.totalPrice()).isEqualByComparingTo("110.00"));
@@ -1017,7 +1034,7 @@ class ReceiptFacadeIT extends IntegrationTest {
         insertRevision(receiptId, "BIEDRONKA_JSON", "12.50", true, null);
         flush();
 
-        GetWalletReceiptsResponse.Receipt receipt = receiptFacade.getWalletReceipts(user, walletId).receipts().getFirst();
+        GetWalletReceiptsResponse.Receipt receipt = receiptFacade.getWalletReceipts(user, walletId, YearMonth.now()).receipts().getFirst();
 
         assertThat(receipt.name()).isEqualTo("Not checked yet");
         assertThat(receipt.totalPrice()).isNull();
@@ -1030,7 +1047,7 @@ class ReceiptFacadeIT extends IntegrationTest {
         AuthenticatedUser stranger = new AuthenticatedUser(createUser(STRANGER_SUB));
         flush();
 
-        assertError(() -> receiptFacade.getWalletReceipts(stranger, walletId), AppRuntimeExceptionMessages.WALLET_NOT_FOUND);
+        assertError(() -> receiptFacade.getWalletReceipts(stranger, walletId, YearMonth.now()), AppRuntimeExceptionMessages.WALLET_NOT_FOUND);
     }
 
     private Set<UUID> productIdsOfItemsNamed(UUID revisionId, String name) {

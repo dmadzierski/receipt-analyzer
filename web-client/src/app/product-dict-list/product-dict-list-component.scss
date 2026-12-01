@@ -1,6 +1,11 @@
+:host {
+  display: block;
+  padding: 1% 2% 2% 2%;
+}
+
 .toolbar {
-  width: 80%;
-  margin: 16px 10% 8px;
+  width: 100%;
+  margin: 16px 0 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -12,14 +17,14 @@
 }
 
 .hint {
-  width: 80%;
-  margin: 0 10% 8px;
+  width: 100%;
+  margin: 0 0 8px;
   color: #6b7280;
 }
 
 .dict-list {
-  width: 80%;
-  margin: 0 10% 24px;
+  width: 100%;
+  margin: 0 0 24px;
   display: grid;
   gap: 6px;
 }

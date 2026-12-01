@@ -18,13 +18,17 @@ import {WalletReceiptsResponse} from '../model/wallet.model';
 export class ReceiptService {
   private readonly httpClient = inject(HttpClient);
 
-  getWalletReceipts(walletId: string): Observable<WalletReceiptsResponse> {
+  getWalletReceipts(walletId: string, month: string): Observable<WalletReceiptsResponse> {
     return this.httpClient.get<WalletReceiptsResponse>(
       '/api/receipts',
       {
-        params: {walletId},
+        params: {walletId, month},
       }
     );
+  }
+
+  getAttachableReceipts(walletId: string): Observable<WalletReceiptsResponse> {
+    return this.httpClient.get<WalletReceiptsResponse>('/api/receipts/attachable', {params: {walletId}});
   }
 
   getReceiptDetails(id: string): Observable<GetReceiptDetailsResponse> {

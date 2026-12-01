@@ -34,7 +34,7 @@
     "PRODUCT_NOT_FOUND": "The product does not exist or has been deleted.",
     "PRODUCT_CATEGORY_NOT_FOUND": "The product category does not exist or has been deleted.",
     "PRODUCT_CATEGORY_ALREADY_EXISTS": "A product category with this name already exists.",
-    "PRODUCT_CATEGORY_IN_USE": "This product category is used by products and cannot be deleted.",
+    "PRODUCT_CATEGORY_IN_USE": "This product category is used by products or transactions and cannot be deleted.",
     "RECEIPT_REVISION_NOT_FOUND": "The receipt revision does not exist or has been deleted.",
     "JSON_PARSING_ERROR": "The JSON file could not be read. Check that it has the expected format.",
     "STORE_NOT_FOUND": "The store does not exist or has been deleted.",
@@ -48,6 +48,11 @@
     "CAN_NOT_DELETE_REVISION_WITH_CHILD_REVISIONS": "This revision has copies. Delete the copies first.",
     "REVISION_NOT_USER_RESOLVER": "Only user revisions can be changed this way.",
     "INVALID_REQUEST": "The request contains invalid data.",
+    "TRANSACTION_NOT_FOUND": "The transaction does not exist or has been deleted.",
+    "TRANSACTION_FILE_INVALID": "The file is not a supported bank transaction history.",
+    "TRANSACTION_FORMAT_NOT_SUPPORTED": "This bank file format is not supported.",
+    "RECEIPT_ALREADY_ATTACHED": "This receipt is already attached to another transaction.",
+    "TRANSACTION_CATEGORY_FROM_RECEIPT": "The categories of a transaction with a receipt come from the receipt products.",
     "VERSION_CONFLICT": "This data was changed in another window or by someone else. The latest version has been loaded, apply your changes again."
   }
 }

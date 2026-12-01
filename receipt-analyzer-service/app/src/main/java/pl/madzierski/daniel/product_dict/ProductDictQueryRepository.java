@@ -11,4 +11,6 @@ public interface ProductDictQueryRepository {
     List<ProductDictDto> findAllWithCategoryAndAliases();
 
     Map<UUID, String> findNamesByIds(Collection<UUID> productIds);
+
+    Map<UUID, UUID> findCategoryIdsByIds(Collection<UUID> productIds);
 }

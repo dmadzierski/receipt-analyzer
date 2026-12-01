@@ -84,7 +84,7 @@ class HttpApiIT extends IntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.name").value("Home"))
             .andExpect(jsonPath("$.receipts").doesNotExist());
-        mockMvc.perform(as(userSub, get(CONTEXT_PATH + "/receipts").param("walletId", walletId)))
+        mockMvc.perform(as(userSub, get(CONTEXT_PATH + "/receipts").param("walletId", walletId).param("month", "2026-11")))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.receipts", hasSize(0)));
 
@@ -92,7 +92,7 @@ class HttpApiIT extends IntegrationTest {
         mockMvc.perform(as(stranger, get(CONTEXT_PATH + "/wallets")))
             .andExpect(jsonPath("$.items", hasSize(0)));
         expectError(mockMvc.perform(as(stranger, get(CONTEXT_PATH + "/wallets/" + walletId))), 400, "EXCEPTION.WALLET_NOT_FOUND");
-        expectError(mockMvc.perform(as(stranger, get(CONTEXT_PATH + "/receipts").param("walletId", walletId))), 400, "EXCEPTION.WALLET_NOT_FOUND");
+        expectError(mockMvc.perform(as(stranger, get(CONTEXT_PATH + "/receipts").param("walletId", walletId).param("month", "2026-11"))), 400, "EXCEPTION.WALLET_NOT_FOUND");
     }
 
     @Test

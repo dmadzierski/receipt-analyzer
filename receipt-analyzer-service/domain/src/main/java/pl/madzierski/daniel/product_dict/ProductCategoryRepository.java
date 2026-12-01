@@ -1,7 +1,6 @@
 package pl.madzierski.daniel.product_dict;
 
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 interface ProductCategoryRepository {
@@ -14,6 +13,4 @@ interface ProductCategoryRepository {
     Optional<ProductCategory> findById(UUID productCategoryId);
 
     void delete(ProductCategory productCategory);
-
-    Set<ProductCategory> findAllById(Set<UUID> categoryIdList);
 }

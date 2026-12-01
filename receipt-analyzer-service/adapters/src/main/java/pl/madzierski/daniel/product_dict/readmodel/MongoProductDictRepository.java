@@ -16,8 +16,8 @@ import java.util.stream.Collectors;
 
 interface MongoProductDictRepository extends MongoRepository<MongoProductDict, UUID> {
 
-    @Query("{ 'categories.id': ?0 }")
-    @Update("{ '$set': { 'categories.$.name': ?1 } }")
+    @Query("{ 'category.id': ?0 }")
+    @Update("{ '$set': { 'category.name': ?1 } }")
     void renameCategory(UUID categoryId, String name);
 }
 
@@ -38,5 +38,12 @@ class ProductDictQueryRepositoryImpl implements ProductDictQueryRepository {
     public Map<UUID, String> findNamesByIds(Collection<UUID> productIds) {
         return productDictRepository.findAllById(productIds).stream()
             .collect(Collectors.toMap(MongoProductDict::id, MongoProductDict::name));
+    }
+
+    @Override
+    public Map<UUID, UUID> findCategoryIdsByIds(Collection<UUID> productIds) {
+        return productDictRepository.findAllById(productIds).stream()
+            .filter(product -> product.categoryId() != null)
+            .collect(Collectors.toMap(MongoProductDict::id, MongoProductDict::categoryId));
     }
 }

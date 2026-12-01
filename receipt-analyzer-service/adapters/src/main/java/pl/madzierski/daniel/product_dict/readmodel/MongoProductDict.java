@@ -10,7 +10,7 @@ import java.util.UUID;
 import java.util.function.Function;
 
 @Document("product_dicts")
-record MongoProductDict(@Id UUID id, long version, String name, List<Alias> aliases, List<Category> categories) {
+record MongoProductDict(@Id UUID id, long version, String name, List<Alias> aliases, Category category) {
 
     record Alias(UUID id, String name) {
     }
@@ -21,15 +21,16 @@ record MongoProductDict(@Id UUID id, long version, String name, List<Alias> alia
     static MongoProductDict fromEvent(ProductDictChanged event, Function<UUID, String> categoryName) {
         return new MongoProductDict(event.id(), event.version(), event.name(),
             event.aliases().stream().map(alias -> new Alias(alias.id(), alias.name())).toList(),
-            event.categoryIds().stream().map(categoryId -> new Category(categoryId, categoryName.apply(categoryId))).toList());
+            event.categoryId() == null ? null : new Category(event.categoryId(), categoryName.apply(event.categoryId())));
+    }
+
+    UUID categoryId() {
+        return category == null ? null : category.id();
     }
 
     ProductDictDto toDto() {
         return new ProductDictDto(id, version, name,
-            categories.stream()
-                .filter(category -> category.name() != null)
-                .map(category -> new ProductDictDto.Category(category.id(), category.name()))
-                .toList(),
+            category == null || category.name() == null ? null : new ProductDictDto.Category(category.id(), category.name()),
             aliases.stream()
                 .map(alias -> new ProductDictDto.Alias(alias.id(), alias.name()))
                 .toList());

@@ -1,6 +1,6 @@
-<div class="action-container">
-  <a class="action-button" extended matFab routerLink="{{`/wallets/${walletId}/receipts/new`}}">
-    <mat-icon color="orange">add_circle</mat-icon>
+<div class="toolbar">
+  <a mat-flat-button routerLink="{{`/wallets/${walletId}/receipts/new`}}">
+    <mat-icon>add</mat-icon>
     Add receipt
   </a>
 </div>
@@ -45,4 +45,7 @@
 
   <tr *matHeaderRowDef="displayedColumns" mat-header-row></tr>
   <tr (click)="goToDetails(row)" *matRowDef="let row; columns: displayedColumns;" mat-row></tr>
+  <tr class="mat-row" *matNoDataRow>
+    <td class="mat-cell" [attr.colspan]="displayedColumns.length">No receipts in this month.</td>
+  </tr>
 </table>

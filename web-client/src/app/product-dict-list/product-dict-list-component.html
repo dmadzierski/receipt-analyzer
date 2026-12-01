@@ -55,17 +55,15 @@
 
         @if (contentEditable) {
           <mat-form-field appearance="outline" class="category-select">
-            <mat-select [(ngModel)]="group.categoryIds" [ngModelOptions]="{standalone: true}" disableOptionCentering multiple>
-              <mat-select-trigger>
-                {{ getCategoryNames(group.categoryIds) }}
-              </mat-select-trigger>
+            <mat-select [(ngModel)]="group.categoryId" [ngModelOptions]="{standalone: true}" disableOptionCentering placeholder="No category">
+              <mat-option [value]="null">No category</mat-option>
               @for (category of productCategories; track category.id) {
                 <mat-option [value]="category.id">{{ category.name }}</mat-option>
               }
             </mat-select>
           </mat-form-field>
         } @else {
-          <span class="category-label">{{ getCategoryNames(group.categoryIds) }}</span>
+          <span class="category-label">{{ getCategoryName(group.categoryId) }}</span>
         }
 
         <div class="aliases">

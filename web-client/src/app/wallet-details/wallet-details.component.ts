@@ -6,11 +6,22 @@ import {MatDatepickerModule} from '@angular/material/datepicker';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatInputModule} from '@angular/material/input';
 import {MatSelectModule} from '@angular/material/select';
+import {MatTabsModule} from '@angular/material/tabs';
+import {MatIconModule} from '@angular/material/icon';
+import {MatDialog} from '@angular/material/dialog';
+import {MatSnackBar} from '@angular/material/snack-bar';
 import {provideNativeDateAdapter} from '@angular/material/core';
 import {WalletDetails, WalletReceipt} from '../model/wallet.model';
+import {BANK_STATEMENT_FORMAT_LABELS, BankStatementFormat, WalletTransaction} from '../model/transaction.model';
 import {WalletService} from '../service/wallet-service';
 import {ReceiptService} from '../service/receipt.service';
+import {TransactionService} from '../service/transaction.service';
 import {ReceiptListComponent} from '../component/receipt-list/receipt-list.component';
+import {TransactionCategoryChange, TransactionListComponent} from '../component/transaction-list/transaction-list.component';
+import {ProductCategoryService} from '../service/product-category.service';
+import {ProductCategory} from '../model/product-category.model';
+import {AttachReceiptDialogComponent} from '../component/attach-receipt-dialog/attach-receipt-dialog.component';
+import {ConfirmDialogComponent} from '../component/confirm-dialog/confirm-dialog.component';
 
 
 @Component({
@@ -22,7 +33,10 @@ import {ReceiptListComponent} from '../component/receipt-list/receipt-list.compo
     FormsModule,
     MatDatepickerModule,
     MatButtonModule,
-    ReceiptListComponent
+    MatTabsModule,
+    MatIconModule,
+    ReceiptListComponent,
+    TransactionListComponent
   ],
   providers: [provideNativeDateAdapter()],
   templateUrl: './wallet-details.component.html',
@@ -34,29 +48,133 @@ export class WalletDetailsComponent implements OnInit {
     name: ''
   };
   public receipts: WalletReceipt[] = [];
+  public transactions: WalletTransaction[] = [];
+  public categories: ProductCategory[] = [];
+  public importing = false;
+  public formats: BankStatementFormat[] = [];
+  public selectedFormat?: BankStatementFormat;
+  public month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  private walletId = '';
 
   constructor(
     private readonly walletService: WalletService,
     private readonly receiptService: ReceiptService,
+    private readonly transactionService: TransactionService,
+    private readonly productCategoryService: ProductCategoryService,
+    private readonly dialog: MatDialog,
+    private readonly snackBar: MatSnackBar,
     private readonly route: ActivatedRoute
   ) {
   }
 
   ngOnInit(): void {
+    this.productCategoryService.getProductCategoryList().subscribe((res) => this.categories = res.items);
+    this.transactionService.getFormats().subscribe((res) => {
+      this.formats = res.formats;
+      this.selectedFormat = res.formats[0];
+    });
     this.route.paramMap.subscribe(params => {
       const walletId = params.get('walletId');
       if (walletId != null) {
+        this.walletId = walletId;
         this.walletService.getWalletDetails(walletId).subscribe((res) => {
           this.wallet = res;
         });
-        this.receiptService.getWalletReceipts(walletId).subscribe((res) => {
-          this.receipts = res.receipts;
-        });
+        this.loadMonth();
       }
     })
   }
 
+  monthLabel(): string {
+    return this.month.toLocaleDateString('en-US', {month: 'long', year: 'numeric'});
+  }
+
+  changeMonth(delta: number): void {
+    this.month = new Date(this.month.getFullYear(), this.month.getMonth() + delta, 1);
+    this.loadMonth();
+  }
+
+  private loadMonth(): void {
+    this.loadReceipts(this.walletId);
+    this.loadTransactions(this.walletId);
+  }
+
+  private monthParam(): string {
+    return `${this.month.getFullYear()}-${String(this.month.getMonth() + 1).padStart(2, '0')}`;
+  }
+
   getReceipts(): WalletReceipt[] {
     return this.receipts;
+  }
+
+  importFile(input: HTMLInputElement): void {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || !this.selectedFormat) {
+      return;
+    }
+    this.importing = true;
+    this.transactionService.importTransactions(this.wallet.id, file, this.selectedFormat).subscribe({
+      next: (res) => {
+        this.importing = false;
+        this.snackBar.open(`Imported ${res.imported}, skipped ${res.skipped}`, 'OK', {duration: 4000});
+        this.loadTransactions(this.walletId);
+      },
+      error: () => this.importing = false,
+    });
+  }
+
+  formatLabel(format: BankStatementFormat): string {
+    return BANK_STATEMENT_FORMAT_LABELS[format] ?? format;
+  }
+
+  attachReceipt(transaction: WalletTransaction): void {
+    this.receiptService.getAttachableReceipts(this.walletId).subscribe((res) => {
+      this.dialog.open(AttachReceiptDialogComponent, {data: {receipts: res.receipts}, width: '480px'})
+        .afterClosed()
+        .subscribe((receiptId?: string) => {
+          if (!receiptId) {
+            return;
+          }
+          this.transactionService.attachReceipt(transaction.id, receiptId, transaction.version)
+            .subscribe(() => this.loadTransactions(this.walletId));
+        });
+    });
+  }
+
+  detachReceipt(transaction: WalletTransaction): void {
+    this.transactionService.detachReceipt(transaction.id, transaction.version)
+      .subscribe(() => this.loadTransactions(this.walletId));
+  }
+
+  changeCategory(change: TransactionCategoryChange): void {
+    this.transactionService.updateCategory(change.transaction.id, change.categoryId, change.transaction.version)
+      .subscribe(() => this.loadTransactions(this.walletId));
+  }
+
+  deleteTransaction(transaction: WalletTransaction): void {
+    this.dialog.open(ConfirmDialogComponent, {
+      data: {
+        title: 'Delete transaction',
+        message: 'Delete this transaction? It will be imported again if it is in the next CSV file.',
+        confirmLabel: 'Delete',
+      },
+    }).afterClosed().subscribe((confirmed: boolean) => {
+      if (confirmed) {
+        this.transactionService.deleteTransaction(transaction.id).subscribe(() => this.loadTransactions(this.walletId));
+      }
+    });
+  }
+
+  private loadReceipts(walletId: string): void {
+    this.receiptService.getWalletReceipts(walletId, this.monthParam()).subscribe((res) => {
+      this.receipts = res.receipts;
+    });
+  }
+
+  private loadTransactions(walletId: string): void {
+    this.transactionService.getWalletTransactions(walletId, this.monthParam()).subscribe((res) => {
+      this.transactions = res.transactions;
+    });
   }
 }

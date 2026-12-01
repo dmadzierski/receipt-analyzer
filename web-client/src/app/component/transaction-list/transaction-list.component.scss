@@ -1,0 +1,48 @@
+.transaction-table {
+  width: 100%;
+  min-width: unset;
+  margin: 0 0 10px;
+}
+
+.filter {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.amount {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.negative {
+  color: #c62828;
+}
+
+.positive {
+  color: #2e7d32;
+}
+
+.description {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.category-select {
+  width: 180px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-right: 4px;
+}
+
+.toolbar .filter {
+  flex: 1;
+  margin-bottom: 0;
+}

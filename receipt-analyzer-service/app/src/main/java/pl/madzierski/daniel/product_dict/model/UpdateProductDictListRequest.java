@@ -11,7 +11,7 @@ import java.util.UUID;
 
 public record UpdateProductDictListRequest(Collection<@Valid UpdateProductDict> items) {
 
-    public record UpdateProductDict(@NotNull Long version, @NotBlank String canonicalName, List<UUID> productCategoryIds,
+    public record UpdateProductDict(@NotNull Long version, @NotBlank String canonicalName, UUID productCategoryId,
                                     List<UUID> productDictList, Set<UUID> aliasIds) {
     }
 }

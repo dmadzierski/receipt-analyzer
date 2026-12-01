@@ -23,7 +23,7 @@ interface EditableProductDictGroup {
   primaryId: string;
   version: number;
   canonicalName: string;
-  categoryIds: string[];
+  categoryId: string | null;
   aliases: Alias[];
   mergedDicts: ProductDict[];
 }
@@ -158,16 +158,8 @@ export class ProductDictListComponent implements OnInit {
     return drag.data.primaryId !== drop.data.primaryId;
   };
 
-  protected getCategoryNames(categoryIds: string[]): string {
-    if (categoryIds.length === 0) {
-      return 'No category';
-    }
-
-    const names = categoryIds
-      .map((categoryId) => this.productCategories.find((category) => category.id === categoryId)?.name)
-      .filter((name): name is string => !!name);
-
-    return names.length > 0 ? names.join(', ') : 'No category';
+  protected getCategoryName(categoryId: string | null): string {
+    return this.productCategories.find((category) => category.id === categoryId)?.name ?? 'No category';
   }
 
   private refreshView() {
@@ -195,7 +187,7 @@ export class ProductDictListComponent implements OnInit {
       primaryId: item.id,
       version: item.version,
       canonicalName: item.name,
-      categoryIds: this.resolveCategoryIds(item),
+      categoryId: item.productCategory?.id ?? null,
       aliases: item.aliases.map((alias) => ({...alias})),
       mergedDicts: []
     };
@@ -206,7 +198,7 @@ export class ProductDictListComponent implements OnInit {
       id: group.primaryId,
       version: group.version,
       name: group.canonicalName,
-      productCategoryIds: [...group.categoryIds],
+      productCategoryId: group.categoryId,
       aliases: group.aliases.map((alias) => ({...alias}))
     };
   }
@@ -215,7 +207,7 @@ export class ProductDictListComponent implements OnInit {
     return {
       version: group.version,
       canonicalName: group.canonicalName,
-      productCategoryIds: [...group.categoryIds],
+      productCategoryId: group.categoryId,
       productDictList: [group.primaryId, ...group.mergedDicts.map((dict) => dict.id)],
       aliasIds: this.collectAliases(group).map((alias) => alias.id)
     };
@@ -278,11 +270,7 @@ export class ProductDictListComponent implements OnInit {
       return true;
     }
 
-    if (current.productCategoryIds.length !== original.productCategoryIds.length) {
-      return true;
-    }
-
-    if (current.productCategoryIds.some((id, index) => id !== original.productCategoryIds[index])) {
+    if (current.productCategoryId !== original.productCategoryId) {
       return true;
     }
 
@@ -307,35 +295,17 @@ export class ProductDictListComponent implements OnInit {
       primaryId: group.primaryId,
       version: group.version,
       canonicalName: group.canonicalName,
-      categoryIds: [...group.categoryIds],
+      categoryId: group.categoryId,
       aliases: group.aliases.map((alias) => ({...alias})),
       mergedDicts: group.mergedDicts.map((dict) => ({
         id: dict.id,
         version: dict.version,
         name: dict.name,
-        productCategoryIds: this.resolveCategoryIds(dict),
+        productCategory: dict.productCategory ? {...dict.productCategory} : null,
+        productCategoryId: dict.productCategoryId ?? null,
         aliases: dict.aliases.map((alias) => ({...alias}))
       }))
     }));
   }
 
-  private resolveCategoryIds(item: ProductDict): string[] {
-    if (item.productCategories && item.productCategories.length > 0) {
-      return item.productCategories.map((category) => category.id);
-    }
-
-    if (item.productCategoryIds && item.productCategoryIds.length > 0) {
-      return [...item.productCategoryIds];
-    }
-
-    if (item.productCategory?.id) {
-      return [item.productCategory.id];
-    }
-
-    if (item.productCategoryId) {
-      return [item.productCategoryId];
-    }
-
-    return [];
-  }
 }

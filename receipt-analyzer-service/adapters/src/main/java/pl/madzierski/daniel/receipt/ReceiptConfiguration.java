@@ -11,6 +11,8 @@ import pl.madzierski.daniel.store.StoreQueryRepository;
 import pl.madzierski.daniel.wallet.WalletFacade;
 import pl.madzierski.daniel.wallet.WalletQueryRepository;
 
+import java.util.List;
+
 @Configuration
 class ReceiptConfiguration {
     @Bean
@@ -27,7 +29,8 @@ class ReceiptConfiguration {
         FileGroupQueryRepository fileGroupQueryRepository,
         WalletQueryRepository walletQueryRepository,
         WalletFacade walletFacade,
-        StoreFacade storeFacade
+        StoreFacade storeFacade,
+        List<ReceiptLinks> receiptLinks
     ) {
         return new ReceiptFacade(
             receiptItemQueryRepository,
@@ -44,7 +47,8 @@ class ReceiptConfiguration {
             fileGroupQueryRepository,
             walletQueryRepository,
             walletFacade,
-            storeFacade
+            storeFacade,
+            receiptLinks
         );
     }
 

@@ -7,8 +7,6 @@ export interface ProductDict {
   version: number;
   name: string;
   productCategoryId?: string | null;
-  productCategoryIds?: string[] | null;
-  productCategories?: ProductCategoryRef[] | null;
   productCategory?: ProductCategoryRef | null;
   aliases: Alias[];
 }
@@ -30,7 +28,7 @@ export interface UpdateProductDictListRequest {
 export interface UpdateProductDictListRequestItem {
   version: number;
   canonicalName: string;
-  productCategoryIds: string[];
+  productCategoryId: string | null;
   productDictList: string[];
   aliasIds: string[];
 }

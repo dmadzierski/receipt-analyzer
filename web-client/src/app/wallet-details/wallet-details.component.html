@@ -6,6 +6,44 @@
       <input [(ngModel)]="wallet.name" [readonly]="true" matInput maxlength="30"/>
     </mat-form-field>
 
-    <receipt-list [dataSource]="getReceipts()" [walletId]="wallet.id"></receipt-list>
+    <div class="month-navigation">
+      <button mat-icon-button type="button" aria-label="Previous month" (click)="changeMonth(-1)">
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+      <span class="month-label">{{ monthLabel() }}</span>
+      <button mat-icon-button type="button" aria-label="Next month" (click)="changeMonth(1)">
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+    </div>
+
+    <mat-tab-group>
+      <mat-tab label="Transactions">
+        <div class="tab-actions">
+          <mat-form-field subscriptSizing="dynamic" class="bank-select">
+            <mat-label>Bank</mat-label>
+            <mat-select [(ngModel)]="selectedFormat">
+              @for (format of formats; track format) {
+                <mat-option [value]="format">{{ formatLabel(format) }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <input #fileInput type="file" accept=".csv,text/csv" hidden (change)="importFile(fileInput)"/>
+          <button mat-flat-button type="button" [disabled]="importing || !selectedFormat" (click)="fileInput.click()">
+            Import transactions
+          </button>
+        </div>
+        <transaction-list
+          [transactions]="transactions"
+          [categories]="categories"
+          (categoryChange)="changeCategory($event)"
+          (attach)="attachReceipt($event)"
+          (detach)="detachReceipt($event)"
+          (remove)="deleteTransaction($event)">
+        </transaction-list>
+      </mat-tab>
+      <mat-tab label="Receipts">
+        <receipt-list [dataSource]="getReceipts()" [walletId]="wallet.id"></receipt-list>
+      </mat-tab>
+    </mat-tab-group>
   </div>
 </div>

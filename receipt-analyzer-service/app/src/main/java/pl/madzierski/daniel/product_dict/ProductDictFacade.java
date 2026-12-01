@@ -17,6 +17,7 @@ public class ProductDictFacade {
     private final ProductCategoryRepository productCategoryRepository;
     private final ProductCategoryQueryRepository productCategoryQueryRepository;
     private final MergedProductReassignment mergedProductReassignment;
+    private final List<ProductCategoryUsage> productCategoryUsages;
     private final ProductMatcher productMatcher;
 
     public boolean allProductsExist(Collection<UUID> productDictIds) {
@@ -25,6 +26,16 @@ public class ProductDictFacade {
 
     public Optional<String> findProductName(UUID productDictId) {
         return productDictRepository.findById(productDictId).map(ProductDict::getName);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean categoryExists(UUID productCategoryId) {
+        return productCategoryRepository.findById(productCategoryId).isPresent();
+    }
+
+    public Map<UUID, UUID> findCategoryIdsByProductIds(Collection<UUID> productDictIds) {
+        if (productDictIds.isEmpty()) return Map.of();
+        return productDictQueryRepository.findCategoryIdsByIds(productDictIds);
     }
 
     GetProductDictListResponse getProductDictList() {
@@ -45,7 +56,7 @@ public class ProductDictFacade {
                     .orElseThrow(() -> new AppRuntimeException(AppRuntimeExceptionMessages.PRODUCT_NOT_FOUND)))
                 .toList();
             product.rename(item.canonicalName(), item.aliasIds() == null ? Set.of() : item.aliasIds(), mergedProducts);
-            product.changeCategories(loadCategories(item.productCategoryIds()));
+            product.changeCategory(loadCategory(item.productCategoryId()));
             mergeProducts(primaryId, sourceIds);
             productDictRepository.save(product);
         });
@@ -61,13 +72,10 @@ public class ProductDictFacade {
         productDictRepository.deleteAllByIdIn(sourceIds);
     }
 
-    private Set<ProductCategory> loadCategories(Collection<UUID> ids) {
-        Set<UUID> requested = ids == null ? Set.of() : new HashSet<>(ids);
-        Set<ProductCategory> found = productCategoryRepository.findAllById(requested);
-        if (found.size() != requested.size()) {
-            throw new AppRuntimeException(AppRuntimeExceptionMessages.PRODUCT_CATEGORY_NOT_FOUND);
-        }
-        return found;
+    private ProductCategory loadCategory(UUID productCategoryId) {
+        if (productCategoryId == null) return null;
+        return productCategoryRepository.findById(productCategoryId)
+            .orElseThrow(() -> new AppRuntimeException(AppRuntimeExceptionMessages.PRODUCT_CATEGORY_NOT_FOUND));
     }
 
     public Map<String, ProductDictQuery> findCanonicalNames(Set<String> aliases) {
@@ -143,7 +151,8 @@ public class ProductDictFacade {
     @Transactional
     void deleteProductCategory(UUID productCategoryId) {
         ProductCategory productCategory = productCategoryRepository.findById(productCategoryId).orElseThrow(() -> new AppRuntimeException(AppRuntimeExceptionMessages.PRODUCT_CATEGORY_NOT_FOUND));
-        if (productDictRepository.isCategoryUsed(productCategory.getId())) {
+        if (productDictRepository.isCategoryUsed(productCategory.getId())
+            || productCategoryUsages.stream().anyMatch(usage -> usage.isCategoryUsed(productCategory.getId()))) {
             throw new AppRuntimeException(AppRuntimeExceptionMessages.PRODUCT_CATEGORY_IN_USE);
         }
         productCategoryRepository.delete(productCategory);

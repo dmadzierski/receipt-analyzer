@@ -6,13 +6,16 @@ import org.springframework.stereotype.Repository;
 import pl.madzierski.daniel.product_dict.ProductDictQueryRepository;
 import pl.madzierski.daniel.receipt.ReceiptItemQueryRepository;
 import pl.madzierski.daniel.receipt.ReceiptRevisionQueryRepository;
+import pl.madzierski.daniel.receipt.model.ReceiptItemAmount;
 import pl.madzierski.daniel.receipt.model.ReceiptItemDto;
 import pl.madzierski.daniel.receipt.model.ReceiptRevisionDto;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 interface MongoRevisionRepository extends MongoRepository<MongoRevision, UUID> {
     List<MongoRevision> findAllByReceiptId(UUID receiptId);
@@ -46,6 +49,7 @@ class ReceiptRevisionQueryRepositoryImpl implements ReceiptRevisionQueryReposito
 class ReceiptItemQueryRepositoryImpl implements ReceiptItemQueryRepository {
 
     private final MongoRevisionRepository revisionRepository;
+    private final MongoReceiptRepository receiptRepository;
     private final ProductDictQueryRepository productDictQueryRepository;
 
     @Override
@@ -53,6 +57,16 @@ class ReceiptItemQueryRepositoryImpl implements ReceiptItemQueryRepository {
         return revisionRepository.findById(revisionId)
             .map(revision -> revision.toItemDtos(productNames(revision)))
             .orElse(List.of());
+    }
+
+    @Override
+    public Map<UUID, List<ReceiptItemAmount>> findPreferredItemAmounts(Collection<UUID> receiptIds, UUID ownerId) {
+        if (receiptIds.isEmpty()) return Map.of();
+        Map<UUID, UUID> receiptByRevision = receiptRepository.findAllByIdInAndOwnerId(receiptIds, ownerId).stream()
+            .filter(receipt -> receipt.preferredRevisionId() != null)
+            .collect(Collectors.toMap(MongoReceipt::preferredRevisionId, MongoReceipt::id));
+        return revisionRepository.findAllById(receiptByRevision.keySet()).stream()
+            .collect(Collectors.toMap(revision -> receiptByRevision.get(revision.id()), MongoRevision::itemAmounts));
     }
 
     private Map<UUID, String> productNames(MongoRevision revision) {

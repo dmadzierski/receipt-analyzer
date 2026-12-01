@@ -81,18 +81,22 @@ class ProductDictUT {
     }
 
     @Test
-    void changeCategoriesReplacesCategories() {
+    void changeCategoryReplacesCategory() {
         ProductCategory vegetables = ProductCategory.create("Warzywa");
-        ProductCategory organic = ProductCategory.create("Eko");
-        ProductDict product = ProductDict.restore(UUID.randomUUID(), 0L, null, null, "Cebula", List.of(), List.of(vegetables));
+        ProductCategory spices = ProductCategory.create("Przyprawy");
+        ProductDict product = ProductDict.restore(UUID.randomUUID(), 0L, null, null, "Cebula", List.of(), vegetables);
 
-        product.changeCategories(List.of(organic));
+        product.changeCategory(spices);
 
-        assertThat(product.getProductCategories()).containsExactly(organic);
+        assertThat(product.getCategory()).isEqualTo(spices);
+
+        product.changeCategory(null);
+
+        assertThat(product.getCategory()).isNull();
     }
 
     private static ProductDict product(String name, ProductAlias... aliases) {
-        return ProductDict.restore(UUID.randomUUID(), 0L, null, null, name, List.of(aliases), List.of());
+        return ProductDict.restore(UUID.randomUUID(), 0L, null, null, name, List.of(aliases), null);
     }
 
     private static ProductAlias alias(String name) {

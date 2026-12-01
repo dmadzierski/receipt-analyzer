@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 
 @Getter
 @Builder(access = AccessLevel.PRIVATE)
-@EqualsAndHashCode(exclude = {"aliases", "productCategories"})
+@EqualsAndHashCode(exclude = {"aliases", "category"})
 class ProductDict {
     private UUID id;
     private Long version;
@@ -27,9 +27,7 @@ class ProductDict {
     @Getter(AccessLevel.NONE)
     @Builder.Default
     private Set<ProductAlias> aliases = new HashSet<>();
-    @Getter(AccessLevel.NONE)
-    @Builder.Default
-    private Set<ProductCategory> productCategories = new HashSet<>();
+    private ProductCategory category;
 
     static ProductDict create(String name) {
         ProductDict product = builder()
@@ -40,7 +38,7 @@ class ProductDict {
     }
 
     static ProductDict restore(UUID id, Long version, LocalDateTime createdDate, LocalDateTime modifiedDate, String name,
-                               Collection<ProductAlias> aliases, Collection<ProductCategory> productCategories) {
+                               Collection<ProductAlias> aliases, ProductCategory category) {
         return builder()
             .id(id)
             .version(version)
@@ -48,7 +46,7 @@ class ProductDict {
             .modifiedDate(modifiedDate)
             .name(name)
             .aliases(new HashSet<>(aliases))
-            .productCategories(new HashSet<>(productCategories))
+            .category(category)
             .build();
     }
 
@@ -76,16 +74,12 @@ class ProductDict {
         this.name = canonicalName;
     }
 
-    void changeCategories(Collection<ProductCategory> categories) {
-        this.productCategories = new HashSet<>(categories);
+    void changeCategory(ProductCategory category) {
+        this.category = category;
     }
 
     Set<ProductAlias> getAliases() {
         return Collections.unmodifiableSet(aliases);
-    }
-
-    Set<ProductCategory> getProductCategories() {
-        return Collections.unmodifiableSet(productCategories);
     }
 
     private static String requireName(String name) {

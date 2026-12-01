@@ -7,9 +7,7 @@ import pl.madzierski.daniel.product_dict.event.ProductCategoryDeleted;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 interface SqlProductCategoryRepository extends JpaRepository<SqlProductCategory, UUID> {
     boolean existsByNameIgnoreCase(String name);
@@ -51,12 +49,5 @@ class ProductCategoryRepositoryImpl implements ProductCategoryRepository {
     public void delete(ProductCategory productCategory) {
         this.repository.delete(SqlProductCategory.fromProductCategory(productCategory));
         eventPublisher.publish(new ProductCategoryDeleted(productCategory.getId()));
-    }
-
-    @Override
-    public Set<ProductCategory> findAllById(Set<UUID> categoryIdList) {
-        return this.repository.findAllById(categoryIdList).stream()
-            .map(SqlProductCategory::toProductCategory)
-            .collect(Collectors.toSet());
     }
 }

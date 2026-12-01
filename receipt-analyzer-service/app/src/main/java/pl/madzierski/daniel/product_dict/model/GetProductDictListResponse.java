@@ -17,7 +17,7 @@ public record GetProductDictListResponse(
         UUID id,
         long version,
         String name,
-        List<ProductCategory> productCategories,
+        ProductCategory productCategory,
         List<Alias> aliases
     ) {
         ProductDict(ProductDictDto product) {
@@ -25,10 +25,7 @@ public record GetProductDictListResponse(
                 product.id(),
                 product.version(),
                 product.name(),
-                product.categories()
-                    .stream()
-                    .map(category -> new ProductCategory(category.id(), category.name()))
-                    .toList(),
+                product.category() == null ? null : new ProductCategory(product.category().id(), product.category().name()),
                 product.aliases()
                     .stream()
                     .map(alias -> new Alias(alias.id(), alias.name()))
