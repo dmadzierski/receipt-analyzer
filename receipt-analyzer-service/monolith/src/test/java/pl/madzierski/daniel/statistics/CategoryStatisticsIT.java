@@ -64,13 +64,31 @@ class CategoryStatisticsIT extends IntegrationTest {
     @Test
     void sumsExpensesByOwnCategoryOrByProductCategoriesOfAttachedReceipt() {
         GetCategoryStatisticsResponse statistics = statisticsFacade.getCategoryStatistics(user,
-            List.of(homeWallet, cardWallet, strangerWallet), FROM, TO);
+            List.of(homeWallet, cardWallet, strangerWallet), FROM, TO, false);
 
         assertThat(statistics.totalSpent()).isEqualByComparingTo("138.00");
         assertThat(statistics.categories())
             .extracting(GetCategoryStatisticsResponse.Category::categoryId,
                 category -> category.amount().stripTrailingZeros().toPlainString())
             .containsExactly(tuple(fuel, "101"), tuple(null, "25"), tuple(dairy, "12"));
+    }
+
+    @Test
+    void transfersBetweenWalletsAreHiddenUnlessIncluded() {
+        UUID outgoing = transactionId(homeWallet, "-100.00");
+        UUID incoming = jdbcTemplate.queryForObject("INSERT INTO bank_transaction (id, created_date, wallet_id, owner_id, transaction_date, "
+                + "amount, import_key) SELECT gen_random_uuid(), now(), w.id, w.user_id, DATE '2026-11-05', 100.00, 'incoming' FROM wallet w "
+                + "WHERE w.id = ? RETURNING id",
+            UUID.class, cardWallet);
+        jdbcTemplate.update("UPDATE bank_transaction SET transfer_transaction_id = ?, transfer_wallet_id = ? WHERE id = ?", incoming, cardWallet, outgoing);
+        jdbcTemplate.update("UPDATE bank_transaction SET transfer_transaction_id = ?, transfer_wallet_id = ? WHERE id = ?", outgoing, homeWallet, incoming);
+        flush();
+
+        assertThat(statisticsFacade.getCategoryStatistics(user, List.of(homeWallet, cardWallet), FROM, TO, false).categories())
+            .extracting(GetCategoryStatisticsResponse.Category::categoryId, category -> category.amount().stripTrailingZeros().toPlainString())
+            .containsExactly(tuple(null, "25"), tuple(dairy, "12"), tuple(fuel, "1"));
+        assertThat(statisticsFacade.getCategoryStatistics(user, List.of(homeWallet, cardWallet), FROM, TO, true).totalSpent())
+            .isEqualByComparingTo("138.00");
     }
 
     @Test
@@ -82,7 +100,7 @@ class CategoryStatisticsIT extends IntegrationTest {
         insertDebt(person, transactionId(cardWallet, "-30.00"), "8.50");
         flush();
 
-        GetCategoryStatisticsResponse statistics = statisticsFacade.getCategoryStatistics(user, List.of(homeWallet, cardWallet), FROM, TO);
+        GetCategoryStatisticsResponse statistics = statisticsFacade.getCategoryStatistics(user, List.of(homeWallet, cardWallet), FROM, TO, false);
 
         assertThat(statistics.totalSpent()).isEqualByComparingTo("69.50");
         assertThat(statistics.categories())
@@ -94,7 +112,7 @@ class CategoryStatisticsIT extends IntegrationTest {
     @Test
     void eachCategoryListsItsReceiptProductsAndTransactionsWithoutReceipt() {
         List<GetCategoryStatisticsResponse.Category> categories = statisticsFacade.getCategoryStatistics(user,
-            List.of(homeWallet, cardWallet), FROM, TO).categories();
+            List.of(homeWallet, cardWallet), FROM, TO, false).categories();
 
         GetCategoryStatisticsResponse.Category fuelCategory = categories.getFirst();
         assertThat(fuelCategory.products()).isEmpty();
@@ -126,7 +144,7 @@ class CategoryStatisticsIT extends IntegrationTest {
         insertTransaction(emptyWallet, LocalDate.of(2026, 11, 20), "-40.00", fuel, receipt);
         flush();
 
-        GetCategoryStatisticsResponse statistics = statisticsFacade.getCategoryStatistics(user, List.of(emptyWallet), FROM, TO);
+        GetCategoryStatisticsResponse statistics = statisticsFacade.getCategoryStatistics(user, List.of(emptyWallet), FROM, TO, false);
 
         assertThat(statistics.categories())
             .extracting(GetCategoryStatisticsResponse.Category::categoryId,
@@ -136,18 +154,18 @@ class CategoryStatisticsIT extends IntegrationTest {
 
     @Test
     void countsOnlySelectedWallets() {
-        GetCategoryStatisticsResponse statistics = statisticsFacade.getCategoryStatistics(user, List.of(cardWallet), FROM, TO);
+        GetCategoryStatisticsResponse statistics = statisticsFacade.getCategoryStatistics(user, List.of(cardWallet), FROM, TO, false);
 
         assertThat(statistics.categories())
             .extracting(GetCategoryStatisticsResponse.Category::categoryId,
                 category -> category.amount().stripTrailingZeros().toPlainString())
             .containsExactly(tuple(dairy, "12"), tuple(null, "5"));
-        assertThat(statisticsFacade.getCategoryStatistics(user, List.of(), FROM, TO).categories()).isEmpty();
+        assertThat(statisticsFacade.getCategoryStatistics(user, List.of(), FROM, TO, false).categories()).isEmpty();
     }
 
     @Test
     void rejectsPeriodEndingBeforeItStarts() {
-        assertError(() -> statisticsFacade.getCategoryStatistics(user, List.of(homeWallet), TO, FROM),
+        assertError(() -> statisticsFacade.getCategoryStatistics(user, List.of(homeWallet), TO, FROM, false),
             AppRuntimeExceptionMessages.INVALID_REQUEST);
     }
 

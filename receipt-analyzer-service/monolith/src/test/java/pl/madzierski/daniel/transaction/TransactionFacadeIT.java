@@ -9,6 +9,7 @@ import pl.madzierski.daniel.transaction.model.AttachReceiptRequest;
 import pl.madzierski.daniel.transaction.model.BankStatementFormat;
 import pl.madzierski.daniel.transaction.model.GetWalletTransactionsResponse;
 import pl.madzierski.daniel.transaction.model.ImportTransactionsResponse;
+import pl.madzierski.daniel.transaction.model.MarkTransferRequest;
 import pl.madzierski.daniel.transaction.model.UpdateTransactionCategoryRequest;
 import pl.madzierski.daniel.user.model.AuthenticatedUser;
 
@@ -209,6 +210,93 @@ class TransactionFacadeIT extends IntegrationTest {
     }
 
     @Test
+    void transferToWalletWithoutMatchCreatesCounterpartAndUnmarkingRemovesIt() {
+        UUID savings = createWallet(user.id(), "Oszczędności");
+        UUID transactionId = firstTransactionId();
+        BigDecimal amount = jdbcTemplate.queryForObject("SELECT amount FROM bank_transaction WHERE id = ?", BigDecimal.class, transactionId);
+
+        transactionFacade.markTransfer(user, transactionId, new MarkTransferRequest(savings, version("bank_transaction", transactionId)));
+        flush();
+
+        UUID counterpart = jdbcTemplate.queryForObject("SELECT transfer_transaction_id FROM bank_transaction WHERE id = ?", UUID.class, transactionId);
+        assertThat(jdbcTemplate.queryForObject("SELECT wallet_id FROM bank_transaction WHERE id = ?", UUID.class, counterpart)).isEqualTo(savings);
+        assertThat(jdbcTemplate.queryForObject("SELECT amount FROM bank_transaction WHERE id = ?", BigDecimal.class, counterpart))
+            .isEqualByComparingTo(amount.negate());
+        assertThat(jdbcTemplate.queryForObject("SELECT transfer_transaction_id FROM bank_transaction WHERE id = ?", UUID.class, counterpart))
+            .isEqualTo(transactionId);
+        assertThat(balanceOf(savings)).isEqualByComparingTo(amount.negate());
+        assertThat(transactions()).filteredOn(transaction -> transaction.id().equals(transactionId))
+            .extracting(GetWalletTransactionsResponse.Transaction::transferWalletId).containsExactly(savings);
+        assertError(() -> transactionFacade.deleteTransaction(user, transactionId), AppRuntimeExceptionMessages.TRANSACTION_IN_TRANSFER);
+
+        transactionFacade.unmarkTransfer(user, transactionId, version("bank_transaction", transactionId));
+        flush();
+
+        assertThat(count("SELECT COUNT(*) FROM bank_transaction WHERE wallet_id = ?", savings)).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT transfer_transaction_id FROM bank_transaction WHERE id = ?", UUID.class, transactionId)).isNull();
+        assertThat(balanceOf(savings)).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void transferLinksMatchingTransactionAlreadyImportedIntoTargetWallet() {
+        UUID savings = createWallet(user.id(), "Oszczędności");
+        UUID transactionId = firstTransactionId();
+        UUID incoming = jdbcTemplate.queryForObject("INSERT INTO bank_transaction (id, created_date, wallet_id, owner_id, transaction_date, "
+                + "amount, import_key) SELECT gen_random_uuid(), now(), w.id, w.user_id, t.transaction_date + 2, -t.amount, 'incoming' "
+                + "FROM wallet w, bank_transaction t WHERE w.id = ? AND t.id = ? RETURNING id",
+            UUID.class, savings, transactionId);
+
+        transactionFacade.markTransfer(user, transactionId, new MarkTransferRequest(savings, version("bank_transaction", transactionId)));
+        flush();
+
+        assertThat(jdbcTemplate.queryForObject("SELECT transfer_transaction_id FROM bank_transaction WHERE id = ?", UUID.class, transactionId))
+            .isEqualTo(incoming);
+        assertThat(count("SELECT COUNT(*) FROM bank_transaction WHERE wallet_id = ?", savings)).isEqualTo(1);
+        assertThat(balanceOf(savings)).isEqualByComparingTo("0");
+
+        transactionFacade.unmarkTransfer(user, incoming, version("bank_transaction", incoming));
+        flush();
+
+        assertThat(count("SELECT COUNT(*) FROM bank_transaction WHERE wallet_id = ?", savings)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT transfer_transaction_id FROM bank_transaction WHERE id = ?", UUID.class, transactionId)).isNull();
+    }
+
+    @Test
+    void transferNeedsAnotherOwnWallet() {
+        UUID transactionId = firstTransactionId();
+        UUID strangersWallet = createWallet(createUser("transfer-stranger"), "Obcy");
+
+        assertError(() -> transactionFacade.markTransfer(user, transactionId,
+            new MarkTransferRequest(walletId, version("bank_transaction", transactionId))), AppRuntimeExceptionMessages.TRANSFER_SAME_WALLET);
+        assertError(() -> transactionFacade.markTransfer(user, transactionId,
+            new MarkTransferRequest(strangersWallet, version("bank_transaction", transactionId))), AppRuntimeExceptionMessages.WALLET_NOT_FOUND);
+    }
+
+    @Test
+    void transactionSplitIntoDebtsCannotBecomeTransfer() {
+        UUID savings = createWallet(user.id(), "Oszczędności");
+        UUID transactionId = firstTransactionId();
+        UUID person = jdbcTemplate.queryForObject(
+            "INSERT INTO person (id, created_date, owner_id, name) VALUES (gen_random_uuid(), now(), ?, 'Kasia') RETURNING id",
+            UUID.class, user.id());
+        jdbcTemplate.update("INSERT INTO debt (id, created_date, owner_id, person_id, transaction_id, amount) "
+            + "VALUES (gen_random_uuid(), now(), ?, ?, ?, 1.00)", user.id(), person, transactionId);
+
+        assertError(() -> transactionFacade.markTransfer(user, transactionId,
+            new MarkTransferRequest(savings, version("bank_transaction", transactionId))), AppRuntimeExceptionMessages.TRANSACTION_HAS_DEBTS);
+    }
+
+    @Test
+    void transferCannotBeSplitIntoDebts() {
+        UUID savings = createWallet(user.id(), "Oszczędności");
+        UUID transactionId = firstTransactionId();
+        transactionFacade.markTransfer(user, transactionId, new MarkTransferRequest(savings, version("bank_transaction", transactionId)));
+        flush();
+
+        assertThat(transactionFacade.findExpenseAmount(user, transactionId)).isEmpty();
+    }
+
+    @Test
     void someoneElsesTransactionIsNotFound() {
         UUID transactionId = firstTransactionId();
         AuthenticatedUser stranger = new AuthenticatedUser(createUser("stranger"));
@@ -294,6 +382,10 @@ class TransactionFacadeIT extends IntegrationTest {
     }
 
     private BigDecimal balance() {
+        return jdbcTemplate.queryForObject("SELECT balance FROM wallet WHERE id = ?", BigDecimal.class, walletId);
+    }
+
+    private BigDecimal balanceOf(UUID walletId) {
         return jdbcTemplate.queryForObject("SELECT balance FROM wallet WHERE id = ?", BigDecimal.class, walletId);
     }
 

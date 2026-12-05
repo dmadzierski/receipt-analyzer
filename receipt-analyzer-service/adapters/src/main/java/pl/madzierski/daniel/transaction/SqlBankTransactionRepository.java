@@ -8,6 +8,8 @@ import pl.madzierski.daniel.event.EventPublisher;
 import pl.madzierski.daniel.transaction.event.BankTransactionDeleted;
 import pl.madzierski.daniel.user.model.UserQuery;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -29,6 +31,10 @@ interface SqlBankTransactionRepository extends JpaRepository<SqlBankTransaction,
     List<UUID> findReceiptIds(Collection<UUID> receiptIds);
 
     boolean existsByCategoryId(UUID categoryId);
+
+    @Query("SELECT t FROM SqlBankTransaction t WHERE t.walletId = :walletId AND t.amount = :amount AND t.transferTransactionId IS NULL "
+        + "AND t.transactionDate BETWEEN :from AND :to")
+    List<SqlBankTransaction> findTransferCandidates(UUID walletId, BigDecimal amount, LocalDate from, LocalDate to);
 }
 
 @Repository
@@ -73,6 +79,11 @@ class BankTransactionRepositoryImpl implements BankTransactionRepository {
     @Override
     public boolean isCategoryUsed(UUID categoryId) {
         return repository.existsByCategoryId(categoryId);
+    }
+
+    @Override
+    public List<BankTransaction> findTransferCandidates(UUID walletId, BigDecimal amount, LocalDate from, LocalDate to) {
+        return repository.findTransferCandidates(walletId, amount, from, to).stream().map(SqlBankTransaction::toBankTransaction).toList();
     }
 
     @Override

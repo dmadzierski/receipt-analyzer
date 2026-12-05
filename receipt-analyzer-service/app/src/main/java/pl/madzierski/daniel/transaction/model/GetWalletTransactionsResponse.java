@@ -32,12 +32,14 @@ public record GetWalletTransactionsResponse(List<Transaction> transactions) {
         UUID receiptId,
         String receiptName,
         UUID categoryId,
+        UUID transferTransactionId,
+        UUID transferWalletId,
         List<ReceiptCategory> receiptCategories
     ) {
         Transaction(BankTransactionDto dto, String receiptName, Map<UUID, BigDecimal> receiptCategoryAmounts) {
             this(dto.id(), dto.version(), dto.transactionDate(), dto.bookingDate(), dto.amount(),
                 dto.senderName(), dto.senderAccount(), dto.recipientName(), dto.recipientAccount(), dto.description(),
-                dto.receiptId(), receiptName, dto.categoryId(),
+                dto.receiptId(), receiptName, dto.categoryId(), dto.transferTransactionId(), dto.transferWalletId(),
                 receiptCategoryAmounts.entrySet().stream()
                     .map(entry -> new ReceiptCategory(entry.getKey(), entry.getValue()))
                     .sorted(Comparator.comparing(ReceiptCategory::amount).reversed())

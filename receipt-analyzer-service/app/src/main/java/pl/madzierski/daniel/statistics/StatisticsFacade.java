@@ -33,9 +33,10 @@ public class StatisticsFacade {
             to.plusDays(1).atStartOfDay()));
     }
 
-    GetCategoryStatisticsResponse getCategoryStatistics(AuthenticatedUser user, Collection<UUID> walletIds, LocalDate from, LocalDate to) {
+    GetCategoryStatisticsResponse getCategoryStatistics(AuthenticatedUser user, Collection<UUID> walletIds, LocalDate from, LocalDate to,
+                                                        boolean includeTransfers) {
         ensurePeriod(from, to);
-        List<CategorySpendingDto> spending = transactionFacade.findCategorySpending(user, walletIds, from, to.plusDays(1));
+        List<CategorySpendingDto> spending = transactionFacade.findCategorySpending(user, walletIds, from, to.plusDays(1), includeTransfers);
         Map<UUID, BigDecimal> debts = debtFacade.findDebtTotalsByTransactionIds(user,
             spending.stream().map(CategorySpendingDto::transactionId).distinct().toList());
         return new GetCategoryStatisticsResponse(subtractDebts(spending, debts));

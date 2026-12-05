@@ -11,7 +11,8 @@ final class TransactionEventMapper {
             transaction.getOwner().id(), transaction.getTransactionDate(), transaction.getBookingDate(), transaction.getAmount(),
             transaction.getSenderName(),
             transaction.getSenderAccount(), transaction.getRecipientName(), transaction.getRecipientAccount(),
-            transaction.getDescription(), transaction.getReceiptId(), transaction.getCategoryId(),
+            transaction.getDescription(), transaction.getReceiptId(), transaction.getCategoryId(), transaction.getTransferTransactionId(),
+            transaction.getTransferWalletId(),
             transaction.getCreatedDate());
     }
 }

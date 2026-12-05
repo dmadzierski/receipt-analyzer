@@ -58,6 +58,18 @@ class TransactionController {
         return ResponseEntity.ok(transactionFacade.detachReceipt(user, transactionId, version));
     }
 
+    @PutMapping("/transactions/{transactionId}/transfer")
+    ResponseEntity<UpdateTransactionResponse> markTransfer(AuthenticatedUser user, @PathVariable UUID transactionId,
+                                                           @RequestBody @Valid MarkTransferRequest request) {
+        return ResponseEntity.ok(transactionFacade.markTransfer(user, transactionId, request));
+    }
+
+    @DeleteMapping("/transactions/{transactionId}/transfer")
+    ResponseEntity<UpdateTransactionResponse> unmarkTransfer(AuthenticatedUser user, @PathVariable UUID transactionId,
+                                                             @RequestParam Long version) {
+        return ResponseEntity.ok(transactionFacade.unmarkTransfer(user, transactionId, version));
+    }
+
     @DeleteMapping("/transactions/{transactionId}")
     ResponseEntity<Void> deleteTransaction(AuthenticatedUser user, @PathVariable UUID transactionId) {
         transactionFacade.deleteTransaction(user, transactionId);

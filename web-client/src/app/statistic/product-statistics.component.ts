@@ -8,6 +8,7 @@ import {MatDatepickerModule} from '@angular/material/datepicker';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatInputModule} from '@angular/material/input';
 import {MatSelectModule} from '@angular/material/select';
+import {MatSlideToggleModule} from '@angular/material/slide-toggle';
 import {MatSort, MatSortModule} from '@angular/material/sort';
 import {MatTableDataSource, MatTableModule} from '@angular/material/table';
 import {forkJoin, Subscription} from 'rxjs';
@@ -34,6 +35,7 @@ const OTHER_COLOR = '#6b6b66';
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatSlideToggleModule,
     MatSortModule,
     MatTableModule
   ],
@@ -65,6 +67,7 @@ export class ProductStatisticsComponent {
     };
   });
   walletIds: string[] = [];
+  hideTransfers = true;
   from: Date | null;
   to: Date | null;
   private categoryNames = new Map<string, string>();
@@ -106,7 +109,7 @@ export class ProductStatisticsComponent {
     }
     this.request = forkJoin({
       products: this.statisticsService.getProductStatistics(this.walletIds, this.from, this.to),
-      categories: this.statisticsService.getCategoryStatistics(this.walletIds, this.from, this.to)
+      categories: this.statisticsService.getCategoryStatistics(this.walletIds, this.from, this.to, !this.hideTransfers)
     }).subscribe(({products, categories}) => {
       this.dataSource.data = products.products;
       this.totalSpent.set(products.totalSpent);

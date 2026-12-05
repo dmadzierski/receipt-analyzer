@@ -16,11 +16,14 @@ import pl.madzierski.daniel.wallet.model.WalletQuery;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 
 @AllArgsConstructor
 public class TransactionFacade {
+
+    private static final long TRANSFER_MATCH_DAYS = 3;
 
     private final BankTransactionRepository transactionRepository;
     private final TransactionQueryRepository transactionQueryRepository;
@@ -99,8 +102,51 @@ public class TransactionFacade {
     }
 
     @Transactional
+    UpdateTransactionResponse markTransfer(AuthenticatedUser user, UUID transactionId, MarkTransferRequest request) {
+        BankTransaction source = findAccessible(user, transactionId);
+        ensureVersion(source.getVersion(), request.version());
+        if (source.isTransfer()) throw new AppRuntimeException(AppRuntimeExceptionMessages.TRANSACTION_ALREADY_TRANSFER);
+        if (transactionUsages.stream().anyMatch(usage -> usage.isTransactionUsed(transactionId)))
+            throw new AppRuntimeException(AppRuntimeExceptionMessages.TRANSACTION_HAS_DEBTS);
+        if (source.getWallet().id().equals(request.walletId()))
+            throw new AppRuntimeException(AppRuntimeExceptionMessages.TRANSFER_SAME_WALLET);
+        if (!walletFacade.isWalletAccessible(user, request.walletId()))
+            throw new AppRuntimeException(AppRuntimeExceptionMessages.WALLET_NOT_FOUND);
+        BankTransaction counterpart = transferCandidate(source, request.walletId()).orElseGet(() -> {
+            BankTransaction created = transactionRepository.save(
+                BankTransaction.transferCounterpart(source, new WalletQuery(request.walletId())));
+            walletFacade.changeBalance(request.walletId(), created.getAmount());
+            return created;
+        });
+        source.linkTransfer(counterpart);
+        counterpart.linkTransfer(source);
+        transactionRepository.save(counterpart);
+        return new UpdateTransactionResponse(transactionRepository.save(source).getId());
+    }
+
+    @Transactional
+    UpdateTransactionResponse unmarkTransfer(AuthenticatedUser user, UUID transactionId, Long version) {
+        BankTransaction transaction = findAccessible(user, transactionId);
+        ensureVersion(transaction.getVersion(), version);
+        if (!transaction.isTransfer()) return new UpdateTransactionResponse(transaction.getId());
+        BankTransaction counterpart = findAccessible(user, transaction.getTransferTransactionId());
+        transaction.unlinkTransfer();
+        counterpart.unlinkTransfer();
+        for (BankTransaction side : List.of(transaction, counterpart)) {
+            transactionRepository.save(side);
+        }
+        for (BankTransaction side : List.of(transaction, counterpart)) {
+            if (!side.isTransferCounterpart()) continue;
+            transactionRepository.deleteById(side.getId());
+            walletFacade.changeBalance(side.getWallet().id(), side.getAmount().negate());
+        }
+        return new UpdateTransactionResponse(transaction.getId());
+    }
+
+    @Transactional
     void deleteTransaction(AuthenticatedUser user, UUID transactionId) {
         BankTransaction transaction = findAccessible(user, transactionId);
+        if (transaction.isTransfer()) throw new AppRuntimeException(AppRuntimeExceptionMessages.TRANSACTION_IN_TRANSFER);
         if (transactionUsages.stream().anyMatch(usage -> usage.isTransactionUsed(transactionId)))
             throw new AppRuntimeException(AppRuntimeExceptionMessages.TRANSACTION_HAS_DEBTS);
         transactionRepository.deleteById(transactionId);
@@ -110,6 +156,7 @@ public class TransactionFacade {
     @Transactional(readOnly = true)
     public Optional<BigDecimal> findExpenseAmount(AuthenticatedUser user, UUID transactionId) {
         return transactionRepository.findAccessible(transactionId, user.toUserQuery())
+            .filter(transaction -> !transaction.isTransfer())
             .map(BankTransaction::getAmount)
             .filter(amount -> amount.signum() < 0)
             .map(BigDecimal::negate);
@@ -120,10 +167,12 @@ public class TransactionFacade {
         return transactionQueryRepository.findAllByIds(transactionIds, user.id());
     }
 
-    public List<CategorySpendingDto> findCategorySpending(AuthenticatedUser user, Collection<UUID> walletIds, LocalDate from, LocalDate to) {
+    public List<CategorySpendingDto> findCategorySpending(AuthenticatedUser user, Collection<UUID> walletIds, LocalDate from, LocalDate to,
+                                                          boolean includeTransfers) {
         if (walletIds.isEmpty()) return List.of();
         List<BankTransactionDto> expenses = transactionQueryRepository.findAllByWallets(walletIds, user.id(), from, to).stream()
             .filter(transaction -> transaction.amount().signum() < 0)
+            .filter(transaction -> includeTransfers || transaction.transferTransactionId() == null)
             .toList();
         Map<UUID, List<ReceiptItemAmount>> items = receiptFacade.findPreferredItemAmounts(user,
             expenses.stream().map(BankTransactionDto::receiptId).filter(Objects::nonNull).toList());
@@ -165,6 +214,13 @@ public class TransactionFacade {
             result.put(receiptId, amounts);
         });
         return result;
+    }
+
+    private Optional<BankTransaction> transferCandidate(BankTransaction source, UUID walletId) {
+        LocalDate date = source.getTransactionDate();
+        return transactionRepository.findTransferCandidates(walletId, source.getAmount().negate(),
+                date.minusDays(TRANSFER_MATCH_DAYS), date.plusDays(TRANSFER_MATCH_DAYS)).stream()
+            .min(Comparator.comparingLong(candidate -> Math.abs(ChronoUnit.DAYS.between(date, candidate.getTransactionDate()))));
     }
 
     private BankTransaction findAccessible(AuthenticatedUser user, UUID transactionId) {

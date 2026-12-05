@@ -30,7 +30,8 @@ class StatisticsController {
 
     @GetMapping(path = "/categories")
     ResponseEntity<GetCategoryStatisticsResponse> getCategoryStatistics(AuthenticatedUser user, @RequestParam List<UUID> walletIds,
-                                                                        @RequestParam LocalDate from, @RequestParam LocalDate to) {
-        return ResponseEntity.ok(statisticsFacade.getCategoryStatistics(user, walletIds, from, to));
+                                                                        @RequestParam LocalDate from, @RequestParam LocalDate to,
+                                                                        @RequestParam(defaultValue = "false") boolean includeTransfers) {
+        return ResponseEntity.ok(statisticsFacade.getCategoryStatistics(user, walletIds, from, to, includeTransfers));
     }
 }

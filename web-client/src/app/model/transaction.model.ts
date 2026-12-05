@@ -26,6 +26,8 @@ export interface WalletTransaction {
   receiptId?: string;
   receiptName?: string | null;
   categoryId?: string | null;
+  transferTransactionId?: string | null;
+  transferWalletId?: string | null;
   receiptCategories: ReceiptCategoryAmount[];
 }
 

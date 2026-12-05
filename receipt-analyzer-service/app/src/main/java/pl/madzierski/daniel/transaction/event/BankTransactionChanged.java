@@ -22,6 +22,8 @@ public record BankTransactionChanged(
     String description,
     UUID receiptId,
     UUID categoryId,
+    UUID transferTransactionId,
+    UUID transferWalletId,
     LocalDateTime createdDate
 ) implements AggregateChanged {
 }

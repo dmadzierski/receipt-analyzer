@@ -13,8 +13,9 @@ export class StatisticsService {
     return this.httpClient.get<ProductStatisticsResponse>('/api/statistics/products', {params: this.params(walletIds, from, to)});
   }
 
-  getCategoryStatistics(walletIds: string[], from: Date, to: Date) {
-    return this.httpClient.get<CategoryStatisticsResponse>('/api/statistics/categories', {params: this.params(walletIds, from, to)});
+  getCategoryStatistics(walletIds: string[], from: Date, to: Date, includeTransfers: boolean) {
+    return this.httpClient.get<CategoryStatisticsResponse>('/api/statistics/categories',
+      {params: this.params(walletIds, from, to).set('includeTransfers', includeTransfers)});
   }
 
   private params(walletIds: string[], from: Date, to: Date) {

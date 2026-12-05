@@ -31,7 +31,7 @@
 }
 
 .category-select {
-  width: 180px;
+  width: 150px;
 }
 
 .toolbar {
@@ -56,7 +56,7 @@
 }
 
 .debts {
-  white-space: nowrap;
+  min-width: 120px;
 }
 
 .debt-chip {
@@ -66,4 +66,19 @@
   border-radius: 12px;
   background: #e8f0fb;
   font-size: 12px;
+}
+
+.transfer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: #eeeeea;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.table-scroll {
+  overflow-x: auto;
 }

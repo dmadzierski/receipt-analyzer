@@ -28,6 +28,7 @@ import {DecimalPipe} from '@angular/common';
 import {DebtService} from '../service/debt.service';
 import {TransactionDebt} from '../model/debt.model';
 import {SplitDialogComponent} from '../component/split-dialog/split-dialog.component';
+import {TransferDialogComponent} from '../component/transfer-dialog/transfer-dialog.component';
 
 
 @Component({
@@ -209,6 +210,26 @@ export class WalletDetailsComponent implements OnInit {
   detachReceipt(transaction: WalletTransaction): void {
     this.transactionService.detachReceipt(transaction.id, transaction.version)
       .subscribe(() => this.loadTransactions(this.walletId));
+  }
+
+  markTransfer(transaction: WalletTransaction): void {
+    const wallets = this.walletService.wallets().filter(wallet => wallet.id !== this.walletId);
+    this.dialog.open(TransferDialogComponent, {data: {transaction, wallets}, width: '480px'})
+      .afterClosed()
+      .subscribe((walletId?: string) => {
+        if (!walletId) return;
+        this.transactionService.markTransfer(transaction.id, walletId, transaction.version).subscribe(() => {
+          this.loadTransactions(this.walletId);
+          this.loadDetails();
+        });
+      });
+  }
+
+  unmarkTransfer(transaction: WalletTransaction): void {
+    this.transactionService.unmarkTransfer(transaction.id, transaction.version).subscribe(() => {
+      this.loadTransactions(this.walletId);
+      this.loadDetails();
+    });
   }
 
   changeCategory(change: TransactionCategoryChange): void {

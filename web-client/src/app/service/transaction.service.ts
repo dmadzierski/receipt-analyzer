@@ -47,6 +47,14 @@ export class TransactionService {
     return this.httpClient.put<UpdateTransactionResponse>(`/api/transactions/${transactionId}/category`, {categoryId, version});
   }
 
+  markTransfer(transactionId: string, walletId: string, version: number): Observable<UpdateTransactionResponse> {
+    return this.httpClient.put<UpdateTransactionResponse>(`/api/transactions/${transactionId}/transfer`, {walletId, version});
+  }
+
+  unmarkTransfer(transactionId: string, version: number): Observable<UpdateTransactionResponse> {
+    return this.httpClient.delete<UpdateTransactionResponse>(`/api/transactions/${transactionId}/transfer`, {params: {version}});
+  }
+
   deleteTransaction(transactionId: string): Observable<void> {
     return this.httpClient.delete<void>(`/api/transactions/${transactionId}`);
   }

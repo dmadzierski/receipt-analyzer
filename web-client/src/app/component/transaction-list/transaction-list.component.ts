@@ -1,4 +1,5 @@
-import {Component, EventEmitter, Input, Output} from '@angular/core';
+import {Component, EventEmitter, inject, Input, Output} from '@angular/core';
+import {WalletService} from '../../service/wallet-service';
 import {DatePipe, DecimalPipe} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {RouterModule} from '@angular/router';
@@ -64,6 +65,14 @@ export class TransactionListComponent {
   @Output()
   public split = new EventEmitter<WalletTransaction>();
 
+  @Output()
+  public transfer = new EventEmitter<WalletTransaction>();
+
+  @Output()
+  public untransfer = new EventEmitter<WalletTransaction>();
+
+  private readonly wallets = inject(WalletService).wallets;
+
   columns(): string[] {
     return this.editing ? this.editColumns : this.viewColumns;
   }
@@ -89,6 +98,11 @@ export class TransactionListComponent {
 
   receiptCategoryLabel(category: ReceiptCategoryAmount): string {
     return `${this.categoryName(category.categoryId)} ${category.amount.toFixed(2)} zł`;
+  }
+
+  transferLabel(transaction: WalletTransaction): string {
+    const name = this.wallets().find(wallet => wallet.id === transaction.transferWalletId)?.name ?? 'another wallet';
+    return transaction.amount < 0 ? `to ${name}` : `from ${name}`;
   }
 
   changeCategory(transaction: WalletTransaction, categoryId: string | null): void {

@@ -1,0 +1,26 @@
+<h2 mat-dialog-title>Transfer between wallets</h2>
+<mat-dialog-content>
+  <p>
+    {{ data.transaction.description ?? '' }}
+    <strong>{{ data.transaction.amount | number: '1.2-2' }} zł</strong>
+  </p>
+  <p>
+    {{ data.transaction.amount < 0 ? 'Which wallet did this money go to?' : 'Which wallet did this money come from?' }}
+    A matching transaction there (opposite amount, up to 3 days apart) is linked; otherwise one is created and that wallet's balance changes.
+  </p>
+  @if (data.wallets.length === 0) {
+    <p>You have no other wallet.</p>
+  } @else {
+    <mat-action-list>
+      @for (wallet of data.wallets; track wallet.id) {
+        <button mat-list-item type="button" [mat-dialog-close]="wallet.id">
+          <span matListItemTitle>{{ wallet.name }}</span>
+          <span matListItemLine>balance {{ wallet.balance | number: '1.2-2' }} zł</span>
+        </button>
+      }
+    </mat-action-list>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" [mat-dialog-close]="undefined">Cancel</button>
+</mat-dialog-actions>

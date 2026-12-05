@@ -22,7 +22,10 @@
   </mat-form-field>
 </div>
 
-<h3>Spending by category</h3>
+<div class="section-header">
+  <h3>Spending by category</h3>
+  <mat-slide-toggle [(ngModel)]="hideTransfers" (change)="load()">Hide transfers between wallets</mat-slide-toggle>
+</div>
 <p class="hint">Expenses from bank transactions; a transaction with a receipt is split by the categories of its products.</p>
 <app-category-chart [slices]="categorySlices()" [total]="categoryTotal()" [selected]="selectedCategory()"
                     (selectedChange)="selectedCategory.set($event)"></app-category-chart>

@@ -39,6 +39,10 @@ class SqlBankTransaction extends VersionedEntity {
     private UUID receiptId;
     @Column(name = "category_id")
     private UUID categoryId;
+    @Column(name = "transfer_transaction_id")
+    private UUID transferTransactionId;
+    @Column(name = "transfer_wallet_id")
+    private UUID transferWalletId;
 
     static SqlBankTransaction fromBankTransaction(BankTransaction transaction) {
         SqlBankTransaction sql = new SqlBankTransaction();
@@ -59,12 +63,14 @@ class SqlBankTransaction extends VersionedEntity {
         sql.setImportKey(transaction.getImportKey());
         sql.setReceiptId(transaction.getReceiptId());
         sql.setCategoryId(transaction.getCategoryId());
+        sql.setTransferTransactionId(transaction.getTransferTransactionId());
+        sql.setTransferWalletId(transaction.getTransferWalletId());
         return sql;
     }
 
     BankTransaction toBankTransaction() {
         return BankTransaction.restore(id, version, createdDate, modifiedDate, new WalletQuery(walletId), new UserQuery(ownerId),
             new BankTransactionData(transactionDate, bookingDate, amount, senderName, senderAccount, recipientName, recipientAccount, description),
-            importKey, receiptId, categoryId);
+            importKey, receiptId, categoryId, transferTransactionId, transferWalletId);
     }
 }

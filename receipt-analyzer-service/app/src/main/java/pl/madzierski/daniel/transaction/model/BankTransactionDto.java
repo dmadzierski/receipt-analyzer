@@ -16,6 +16,8 @@ public record BankTransactionDto(
     String recipientAccount,
     String description,
     UUID receiptId,
-    UUID categoryId
+    UUID categoryId,
+    UUID transferTransactionId,
+    UUID transferWalletId
 ) {
 }

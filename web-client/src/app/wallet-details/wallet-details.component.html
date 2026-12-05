@@ -59,6 +59,8 @@
           [transactions]="transactions"
           [debts]="debts"
           (split)="splitTransaction($event)"
+          (transfer)="markTransfer($event)"
+          (untransfer)="unmarkTransfer($event)"
           [categories]="categories"
           (categoryChange)="changeCategory($event)"
           (attach)="attachReceipt($event)"

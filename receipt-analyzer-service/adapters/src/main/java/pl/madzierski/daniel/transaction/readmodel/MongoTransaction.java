@@ -26,17 +26,20 @@ record MongoTransaction(
     String recipientAccount,
     String description,
     UUID receiptId,
-    UUID categoryId
+    UUID categoryId,
+    UUID transferTransactionId,
+    UUID transferWalletId
 ) {
     static MongoTransaction fromEvent(BankTransactionChanged event) {
         return new MongoTransaction(event.id(), event.version(), event.walletId(), event.ownerId(), event.transactionDate(),
             event.bookingDate(), event.amount(), event.senderName(), event.senderAccount(),
             event.recipientName(), event.recipientAccount(), event.description(), event.receiptId(),
-            event.categoryId());
+            event.categoryId(), event.transferTransactionId(), event.transferWalletId());
     }
 
     BankTransactionDto toDto() {
         return new BankTransactionDto(id, version, transactionDate, bookingDate, amount, senderName, senderAccount,
-            recipientName, recipientAccount, description, receiptId, categoryId);
+            recipientName, recipientAccount, description, receiptId, categoryId,
+            transferTransactionId, transferWalletId);
     }
 }

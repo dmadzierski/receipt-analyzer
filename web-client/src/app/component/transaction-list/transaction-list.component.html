@@ -19,6 +19,7 @@
   }
 </div>
 
+<div class="table-scroll">
 <table mat-table [dataSource]="filteredTransactions()" class="transaction-table">
   <ng-container matColumnDef="transactionDate">
     <th mat-header-cell *matHeaderCellDef>Date</th>
@@ -40,7 +41,11 @@
   <ng-container matColumnDef="category">
     <th mat-header-cell *matHeaderCellDef>Category</th>
     <td mat-cell *matCellDef="let transaction" class="category">
-      @if (transaction.receiptId) {
+      @if (transaction.transferWalletId) {
+        <span class="transfer-chip" matTooltip="Transfer between your wallets, hidden in statistics by default">
+          <mat-icon inline>swap_horiz</mat-icon> {{ transferLabel(transaction) }}
+        </span>
+      } @else if (transaction.receiptId) {
         <mat-chip-set>
           @for (category of transaction.receiptCategories; track category.categoryId) {
             <mat-chip disableRipple matTooltip="From receipt products">{{ receiptCategoryLabel(category) }}</mat-chip>
@@ -76,7 +81,7 @@
       @for (debt of debts.get(transaction.id) ?? []; track $index) {
         <span class="debt-chip">{{ debt.personName }} {{ debt.amount | number: '1.2-2' }} zł</span>
       }
-      @if (transaction.amount < 0) {
+      @if (transaction.amount < 0 && !transaction.transferWalletId) {
         <button mat-icon-button type="button" matTooltip="Split with people who owe you" (click)="split.emit(transaction)">
           <mat-icon>call_split</mat-icon>
         </button>
@@ -102,6 +107,15 @@
   <ng-container matColumnDef="actions">
     <th mat-header-cell *matHeaderCellDef></th>
     <td mat-cell *matCellDef="let transaction">
+      @if (transaction.transferWalletId) {
+        <button mat-icon-button type="button" matTooltip="Not a transfer between wallets" (click)="untransfer.emit(transaction)">
+          <mat-icon>sync_disabled</mat-icon>
+        </button>
+      } @else {
+        <button mat-icon-button type="button" matTooltip="Mark as transfer to another wallet" (click)="transfer.emit(transaction)">
+          <mat-icon>swap_horiz</mat-icon>
+        </button>
+      }
       <button mat-icon-button type="button" matTooltip="Delete transaction" (click)="remove.emit(transaction)">
         <mat-icon>delete</mat-icon>
       </button>
@@ -116,3 +130,4 @@
     </td>
   </tr>
 </table>
+</div>
