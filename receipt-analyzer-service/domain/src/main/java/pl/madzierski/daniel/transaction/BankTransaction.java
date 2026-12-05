@@ -13,6 +13,10 @@ import pl.madzierski.daniel.wallet.model.WalletQuery;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.Optional;
 import java.util.UUID;
 
 @Getter
@@ -20,6 +24,7 @@ import java.util.UUID;
 @EqualsAndHashCode
 class BankTransaction {
     private static final String TRANSFER_KEY_PREFIX = "transfer:";
+    private static final long TRANSFER_MATCH_DAYS = 3;
 
     private UUID id;
     private Long version;
@@ -92,7 +97,12 @@ class BankTransaction {
         this.receiptId = null;
     }
 
+    boolean canChangeCategory() {
+        return receiptId == null;
+    }
+
     void changeCategory(UUID categoryId) {
+        if (!canChangeCategory()) throw new AppIllegalStateException(AppIllegalStateExceptionMessages.TRANSACTION_CATEGORY_INVALID);
         this.categoryId = categoryId;
     }
 
@@ -112,8 +122,31 @@ class BankTransaction {
             .build();
     }
 
+    boolean isInWallet(UUID walletId) {
+        return wallet.id().equals(walletId);
+    }
+
+    LocalDate transferMatchFrom() {
+        return transactionDate.minusDays(TRANSFER_MATCH_DAYS);
+    }
+
+    LocalDate transferMatchTo() {
+        return transactionDate.plusDays(TRANSFER_MATCH_DAYS);
+    }
+
+    BigDecimal transferMatchAmount() {
+        return amount.negate();
+    }
+
+    Optional<BankTransaction> closestTransferMatch(Collection<BankTransaction> candidates) {
+        return candidates.stream()
+            .filter(candidate -> candidate.amount.compareTo(transferMatchAmount()) == 0 && !candidate.isTransfer()
+                && !candidate.transactionDate.isBefore(transferMatchFrom()) && !candidate.transactionDate.isAfter(transferMatchTo()))
+            .min(Comparator.comparingLong(candidate -> Math.abs(ChronoUnit.DAYS.between(transactionDate, candidate.transactionDate))));
+    }
+
     void linkTransfer(BankTransaction counterpart) {
-        if (isTransfer() || counterpart.wallet.id().equals(wallet.id()))
+        if (isTransfer() || isInWallet(counterpart.wallet.id()))
             throw new AppIllegalStateException(AppIllegalStateExceptionMessages.TRANSFER_INVALID);
         this.transferTransactionId = counterpart.id;
         this.transferWalletId = counterpart.wallet.id();
@@ -126,6 +159,10 @@ class BankTransaction {
 
     boolean isTransfer() {
         return transferTransactionId != null;
+    }
+
+    boolean canBeDeleted() {
+        return !isTransfer();
     }
 
     boolean isTransferCounterpart() {

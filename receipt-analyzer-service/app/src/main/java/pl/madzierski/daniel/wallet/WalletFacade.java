@@ -26,7 +26,7 @@ public class WalletFacade {
         return new GetWalletListResponse(walletQueryRepository.findAllByUser(user.id()));
     }
 
-    public boolean isWalletAccessible(AuthenticatedUser user, UUID walletId) {
+    public boolean isAccessible(AuthenticatedUser user, UUID walletId) {
         return walletRepository.isAccessible(walletId, user.toUserQuery());
     }
 
@@ -52,6 +52,7 @@ public class WalletFacade {
 
     @Transactional
     public void changeBalance(UUID walletId, BigDecimal delta) {
+        if (delta.signum() == 0) return;
         Wallet wallet = walletRepository.findById(walletId)
             .orElseThrow(() -> new AppRuntimeException(AppRuntimeExceptionMessages.WALLET_NOT_FOUND));
         wallet.changeBalance(delta);

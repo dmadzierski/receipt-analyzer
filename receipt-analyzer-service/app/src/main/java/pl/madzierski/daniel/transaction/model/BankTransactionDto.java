@@ -20,4 +20,8 @@ public record BankTransactionDto(
     UUID transferTransactionId,
     UUID transferWalletId
 ) {
+
+    public String counterparty() {
+        return recipientName != null && !recipientName.isBlank() ? recipientName : senderName;
+    }
 }

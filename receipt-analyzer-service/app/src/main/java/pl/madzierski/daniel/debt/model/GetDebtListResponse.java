@@ -72,15 +72,10 @@ public record GetDebtListResponse(
         Debt(DebtDto debt, BigDecimal returned, BankTransactionDto transaction) {
             this(debt.id(), debt.version(), debt.walletId(), debt.transactionId(),
                 transaction == null ? null : transaction.transactionDate(),
-                transaction == null ? null : counterparty(transaction),
+                transaction == null ? null : transaction.counterparty(),
                 transaction == null ? null : transaction.description(),
                 transaction == null ? null : transaction.amount(),
                 debt.amount(), returned, debt.amount().subtract(returned));
-        }
-
-        private static String counterparty(BankTransactionDto transaction) {
-            return transaction.recipientName() != null && !transaction.recipientName().isBlank()
-                ? transaction.recipientName() : transaction.senderName();
         }
     }
 

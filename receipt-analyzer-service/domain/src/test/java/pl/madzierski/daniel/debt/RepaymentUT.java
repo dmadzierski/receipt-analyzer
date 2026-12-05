@@ -1,6 +1,7 @@
 package pl.madzierski.daniel.debt;
 
 import org.junit.jupiter.api.Test;
+import pl.madzierski.daniel.debt.model.IncomingTransaction;
 import pl.madzierski.daniel.debt.model.RepaymentAllocation;
 import pl.madzierski.daniel.debt.model.RepaymentKind;
 import pl.madzierski.daniel.exception.AppIllegalStateException;
@@ -65,6 +66,21 @@ class RepaymentUT {
         assertThat(RepaymentKind.TRANSFER.accepts(id, id)).isFalse();
         assertThat(RepaymentKind.CASH.accepts(null, id)).isFalse();
         assertThat(RepaymentKind.OTHER.accepts(null, null)).isTrue();
+    }
+
+    @Test
+    void incomingTransactionCoversRepaymentOfItsWalletUpToItsAmount() {
+        UUID wallet = UUID.randomUUID();
+        IncomingTransaction blik = new IncomingTransaction(UUID.randomUUID(), wallet, new BigDecimal("60.00"), false);
+
+        assertThat(blik.canCover(wallet, new BigDecimal("15.00"))).isTrue();
+        assertThat(blik.canCover(wallet, new BigDecimal("60.00"))).isTrue();
+        assertThat(blik.canCover(wallet, new BigDecimal("60.01"))).isFalse();
+        assertThat(blik.canCover(UUID.randomUUID(), new BigDecimal("15.00"))).isFalse();
+        assertThat(new IncomingTransaction(UUID.randomUUID(), wallet, new BigDecimal("-60.00"), false).canCover(wallet, BigDecimal.TEN))
+            .isFalse();
+        assertThat(new IncomingTransaction(UUID.randomUUID(), wallet, new BigDecimal("60.00"), true).canCover(wallet, BigDecimal.TEN))
+            .isFalse();
     }
 
     private static RepaymentAllocation allocation(UUID debtId, String amount) {

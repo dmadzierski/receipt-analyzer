@@ -16,14 +16,11 @@ import pl.madzierski.daniel.wallet.model.WalletQuery;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 
 @AllArgsConstructor
 public class TransactionFacade {
-
-    private static final long TRANSFER_MATCH_DAYS = 3;
 
     private final BankTransactionRepository transactionRepository;
     private final TransactionQueryRepository transactionQueryRepository;
@@ -36,7 +33,7 @@ public class TransactionFacade {
 
     @Transactional
     ImportTransactionsResponse importTransactions(AuthenticatedUser user, UUID walletId, byte[] content, BankStatementFormat format) {
-        if (!walletFacade.isWalletAccessible(user, walletId))
+        if (!walletFacade.isAccessible(user, walletId))
             throw new AppRuntimeException(AppRuntimeExceptionMessages.WALLET_NOT_FOUND);
         List<BankTransactionData> parsed = parser(format).parse(content);
         List<String> importKeys = TransactionImportKeys.of(parsed);
@@ -50,7 +47,7 @@ public class TransactionFacade {
             balanceChange = balanceChange.add(transaction.getAmount());
             imported++;
         }
-        if (imported > 0) walletFacade.changeBalance(walletId, balanceChange);
+        walletFacade.changeBalance(walletId, balanceChange);
         return new ImportTransactionsResponse(imported, parsed.size() - imported);
     }
 
@@ -65,14 +62,14 @@ public class TransactionFacade {
             month.atDay(1), month.plusMonths(1).atDay(1));
         Map<UUID, String> receiptNames = receiptFacade.findReceiptNames(user,
             transactions.stream().map(BankTransactionDto::receiptId).filter(Objects::nonNull).toList());
-        return new GetWalletTransactionsResponse(transactions, receiptNames, receiptCategoryAmounts(user, transactions));
+        return new GetWalletTransactionsResponse(transactions, receiptNames, receiptCategories(user, transactions).amountsByReceipt());
     }
 
     @Transactional
     UpdateTransactionResponse updateCategory(AuthenticatedUser user, UUID transactionId, UpdateTransactionCategoryRequest request) {
         BankTransaction transaction = findAccessible(user, transactionId);
         ensureVersion(transaction.getVersion(), request.version());
-        if (transaction.getReceiptId() != null)
+        if (!transaction.canChangeCategory())
             throw new AppRuntimeException(AppRuntimeExceptionMessages.TRANSACTION_CATEGORY_FROM_RECEIPT);
         if (request.categoryId() != null && !productDictFacade.categoryExists(request.categoryId()))
             throw new AppRuntimeException(AppRuntimeExceptionMessages.PRODUCT_CATEGORY_NOT_FOUND);
@@ -108,11 +105,12 @@ public class TransactionFacade {
         if (source.isTransfer()) throw new AppRuntimeException(AppRuntimeExceptionMessages.TRANSACTION_ALREADY_TRANSFER);
         if (transactionUsages.stream().anyMatch(usage -> usage.isTransactionUsed(transactionId)))
             throw new AppRuntimeException(AppRuntimeExceptionMessages.TRANSACTION_HAS_DEBTS);
-        if (source.getWallet().id().equals(request.walletId()))
+        if (source.isInWallet(request.walletId()))
             throw new AppRuntimeException(AppRuntimeExceptionMessages.TRANSFER_SAME_WALLET);
-        if (!walletFacade.isWalletAccessible(user, request.walletId()))
+        if (!walletFacade.isAccessible(user, request.walletId()))
             throw new AppRuntimeException(AppRuntimeExceptionMessages.WALLET_NOT_FOUND);
-        BankTransaction counterpart = transferCandidate(source, request.walletId()).orElseGet(() -> {
+        BankTransaction counterpart = source.closestTransferMatch(transactionRepository.findTransferCandidates(request.walletId(),
+            source.transferMatchAmount(), source.transferMatchFrom(), source.transferMatchTo())).orElseGet(() -> {
             BankTransaction created = transactionRepository.save(
                 BankTransaction.transferCounterpart(source, new WalletQuery(request.walletId())));
             walletFacade.changeBalance(request.walletId(), created.getAmount());
@@ -146,7 +144,7 @@ public class TransactionFacade {
     @Transactional
     void deleteTransaction(AuthenticatedUser user, UUID transactionId) {
         BankTransaction transaction = findAccessible(user, transactionId);
-        if (transaction.isTransfer()) throw new AppRuntimeException(AppRuntimeExceptionMessages.TRANSACTION_IN_TRANSFER);
+        if (!transaction.canBeDeleted()) throw new AppRuntimeException(AppRuntimeExceptionMessages.TRANSACTION_IN_TRANSFER);
         if (transactionUsages.stream().anyMatch(usage -> usage.isTransactionUsed(transactionId)))
             throw new AppRuntimeException(AppRuntimeExceptionMessages.TRANSACTION_HAS_DEBTS);
         transactionRepository.deleteById(transactionId);
@@ -176,53 +174,27 @@ public class TransactionFacade {
             .filter(transaction -> transaction.amount().signum() < 0)
             .filter(transaction -> includeTransfers || transaction.transferTransactionId() == null)
             .toList();
-        Map<UUID, List<ReceiptItemAmount>> items = receiptFacade.findPreferredItemAmounts(user,
-            expenses.stream().map(BankTransactionDto::receiptId).filter(Objects::nonNull).toList());
-        Map<UUID, UUID> categoryIds = productDictFacade.findCategoryIdsByProductIds(items.values().stream()
-            .flatMap(List::stream).map(ReceiptItemAmount::productId).filter(Objects::nonNull).collect(Collectors.toSet()));
+        ReceiptCategories receipts = receiptCategories(user, expenses);
         List<CategorySpendingDto> spending = new ArrayList<>();
         expenses.forEach(transaction -> {
-            List<ReceiptItemAmount> pricedItems = transaction.receiptId() == null ? List.of()
-                : items.getOrDefault(transaction.receiptId(), List.of()).stream().filter(item -> item.totalPrice() != null).toList();
+            List<ReceiptItemAmount> pricedItems = receipts.pricedItems(transaction.receiptId());
             if (pricedItems.isEmpty()) {
                 spending.add(new CategorySpendingDto(transaction.categoryId(), transaction.amount().negate(), transaction.id(),
-                    transaction.transactionDate(), counterparty(transaction), transaction.description(), false, null, null));
+                    transaction.transactionDate(), transaction.counterparty(), transaction.description(), false, null, null));
                 return;
             }
-            pricedItems
-                .forEach(item -> spending.add(new CategorySpendingDto(item.productId() == null ? null : categoryIds.get(item.productId()),
-                    item.totalPrice(), transaction.id(), transaction.transactionDate(), counterparty(transaction), transaction.description(),
-                    true, item.productId(), item.name())));
+            pricedItems.forEach(item -> spending.add(new CategorySpendingDto(receipts.categoryOf(item), item.totalPrice(), transaction.id(),
+                transaction.transactionDate(), transaction.counterparty(), transaction.description(), true, item.productId(), item.name())));
         });
         return spending;
     }
 
-    private static String counterparty(BankTransactionDto transaction) {
-        return transaction.recipientName() != null && !transaction.recipientName().isBlank()
-            ? transaction.recipientName() : transaction.senderName();
-    }
-
-    private Map<UUID, Map<UUID, BigDecimal>> receiptCategoryAmounts(AuthenticatedUser user, Collection<BankTransactionDto> transactions) {
-        List<UUID> receiptIds = transactions.stream().map(BankTransactionDto::receiptId).filter(Objects::nonNull).toList();
-        Map<UUID, List<ReceiptItemAmount>> items = receiptFacade.findPreferredItemAmounts(user, receiptIds);
+    private ReceiptCategories receiptCategories(AuthenticatedUser user, Collection<BankTransactionDto> transactions) {
+        Map<UUID, List<ReceiptItemAmount>> items = receiptFacade.findPreferredItemAmounts(user,
+            transactions.stream().map(BankTransactionDto::receiptId).filter(Objects::nonNull).toList());
         Map<UUID, UUID> categoryIds = productDictFacade.findCategoryIdsByProductIds(items.values().stream()
             .flatMap(List::stream).map(ReceiptItemAmount::productId).filter(Objects::nonNull).collect(Collectors.toSet()));
-        Map<UUID, Map<UUID, BigDecimal>> result = new HashMap<>();
-        items.forEach((receiptId, receiptItems) -> {
-            Map<UUID, BigDecimal> amounts = new HashMap<>();
-            receiptItems.stream()
-                .filter(item -> item.totalPrice() != null)
-                .forEach(item -> amounts.merge(item.productId() == null ? null : categoryIds.get(item.productId()), item.totalPrice(), BigDecimal::add));
-            result.put(receiptId, amounts);
-        });
-        return result;
-    }
-
-    private Optional<BankTransaction> transferCandidate(BankTransaction source, UUID walletId) {
-        LocalDate date = source.getTransactionDate();
-        return transactionRepository.findTransferCandidates(walletId, source.getAmount().negate(),
-                date.minusDays(TRANSFER_MATCH_DAYS), date.plusDays(TRANSFER_MATCH_DAYS)).stream()
-            .min(Comparator.comparingLong(candidate -> Math.abs(ChronoUnit.DAYS.between(date, candidate.getTransactionDate()))));
+        return new ReceiptCategories(items, categoryIds);
     }
 
     private BankTransaction findAccessible(AuthenticatedUser user, UUID transactionId) {

@@ -48,7 +48,7 @@ public class ReceiptFacade {
 
     @Transactional
     CreateReceiptResponse addReceipt(AuthenticatedUser user, List<byte[]> files, CreateReceiptRequest body) {
-        if (!walletFacade.isWalletAccessible(user, body.walletId()))
+        if (!walletFacade.isAccessible(user, body.walletId()))
             throw new AppRuntimeException(AppRuntimeExceptionMessages.WALLET_NOT_FOUND);
         DigitizedReceipt digitizedReceipt = digitizationFacade.digitize(files, body.strategy());
         Receipt receipt = receiptRepository.save(receiptFactory.from(body, user));

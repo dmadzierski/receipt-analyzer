@@ -96,7 +96,7 @@ public class DebtFacade {
 
     @Transactional
     CreateRepaymentResponse createRepayment(AuthenticatedUser user, CreateRepaymentRequest request) {
-        if (!walletFacade.isWalletAccessible(user, request.walletId()))
+        if (!walletFacade.isAccessible(user, request.walletId()))
             throw new AppRuntimeException(AppRuntimeExceptionMessages.WALLET_NOT_FOUND);
         personRepository.findAccessible(request.personId(), user.toUserQuery())
             .orElseThrow(() -> new AppRuntimeException(AppRuntimeExceptionMessages.PERSON_NOT_FOUND));
@@ -106,7 +106,7 @@ public class DebtFacade {
         Repayment repayment = repaymentRepository.save(Repayment.create(request.walletId(), request.personId(), request.date(),
             request.amount(), request.kind(), request.description(), request.categoryId(), request.transactionId(), allocations,
             user.toUserQuery()));
-        changeBalance(repayment.getWalletId(), repayment.walletBalanceChange());
+        walletFacade.changeBalance(repayment.getWalletId(), repayment.walletBalanceChange());
         return new CreateRepaymentResponse(repayment.getId());
     }
 
@@ -115,7 +115,7 @@ public class DebtFacade {
         Repayment repayment = repaymentRepository.findAccessible(repaymentId, user.toUserQuery())
             .orElseThrow(() -> new AppRuntimeException(AppRuntimeExceptionMessages.REPAYMENT_NOT_FOUND));
         repaymentRepository.deleteById(repaymentId);
-        changeBalance(repayment.getWalletId(), repayment.walletBalanceChange().negate());
+        walletFacade.changeBalance(repayment.getWalletId(), repayment.walletBalanceChange().negate());
     }
 
     GetDebtListResponse getDebts(AuthenticatedUser user, Collection<UUID> walletIds) {
@@ -128,7 +128,7 @@ public class DebtFacade {
     }
 
     GetIncomingTransactionsResponse getIncomingTransactions(AuthenticatedUser user, UUID walletId) {
-        if (!walletFacade.isWalletAccessible(user, walletId)) throw new AppRuntimeException(AppRuntimeExceptionMessages.WALLET_NOT_FOUND);
+        if (!walletFacade.isAccessible(user, walletId)) throw new AppRuntimeException(AppRuntimeExceptionMessages.WALLET_NOT_FOUND);
         Set<UUID> linked = repaymentQueryRepository.findLinkedTransactionIds(walletId, user.id());
         return new GetIncomingTransactionsResponse(transactionFacade
             .findIncomingTransactions(user, walletId).stream()
@@ -159,9 +159,9 @@ public class DebtFacade {
         if (request.categoryId() != null && !productDictFacade.categoryExists(request.categoryId()))
             throw new AppRuntimeException(AppRuntimeExceptionMessages.PRODUCT_CATEGORY_NOT_FOUND);
         if (request.transactionId() == null) return;
-        TransactionSummaryDto incoming = transactionFacade.findTransactionSummary(user, request.transactionId())
-            .filter(transaction -> transaction.walletId().equals(request.walletId()) && transaction.amount().signum() > 0
-                && !transaction.transfer() && request.amount().compareTo(transaction.amount()) <= 0)
+        IncomingTransaction incoming = transactionFacade.findTransactionSummary(user, request.transactionId())
+            .map(DebtMapper::toIncomingTransaction)
+            .filter(transaction -> transaction.canCover(request.walletId(), request.amount()))
             .orElseThrow(() -> new AppRuntimeException(AppRuntimeExceptionMessages.REPAYMENT_TRANSACTION_INVALID));
         if (repaymentRepository.existsByTransactionId(incoming.id()))
             throw new AppRuntimeException(AppRuntimeExceptionMessages.REPAYMENT_TRANSACTION_INVALID);
@@ -180,10 +180,6 @@ public class DebtFacade {
             throw new AppRuntimeException(AppRuntimeExceptionMessages.REPAYMENT_EXCEEDS_DEBT);
         if (!Repayment.allocationsAddUpTo(request.amount(), allocations))
             throw new AppRuntimeException(AppRuntimeExceptionMessages.REPAYMENT_ALLOCATION_MISMATCH);
-    }
-
-    private void changeBalance(UUID walletId, BigDecimal change) {
-        if (change.signum() != 0) walletFacade.changeBalance(walletId, change);
     }
 
     private TransactionSummaryDto findExpense(AuthenticatedUser user, UUID transactionId) {

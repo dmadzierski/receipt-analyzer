@@ -108,6 +108,20 @@ class WalletFacadeIT extends IntegrationTest {
     }
 
     @Test
+    void zeroBalanceChangeLeavesWalletUntouched() {
+        UUID walletId = createWallet(createUser("anna"), "Home");
+        long version = version("wallet", walletId);
+
+        walletFacade.changeBalance(walletId, BigDecimal.ZERO);
+        flush();
+        assertThat(version("wallet", walletId)).isEqualTo(version);
+
+        walletFacade.changeBalance(walletId, new BigDecimal("12.50"));
+        flush();
+        assertThat(version("wallet", walletId)).isGreaterThan(version);
+    }
+
+    @Test
     void balanceOfSomeoneElsesWalletCannotBeSet() {
         UUID walletId = createWallet(createUser("anna"), "Home");
         AuthenticatedUser bartek = new AuthenticatedUser(createUser("bartek"));
