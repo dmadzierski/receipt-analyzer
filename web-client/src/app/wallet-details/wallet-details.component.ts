@@ -283,6 +283,6 @@ export class WalletDetailsComponent implements OnInit {
     this.transactionService.getWalletTransactions(walletId, this.monthParam()).subscribe((res) => {
       this.transactions = res.transactions;
     });
-    this.debtService.getDebtsByTransaction().subscribe(debts => this.debts = debts);
+    this.debtService.getDebtsByTransaction(this.walletId).subscribe(debts => this.debts = debts);
   }
 }

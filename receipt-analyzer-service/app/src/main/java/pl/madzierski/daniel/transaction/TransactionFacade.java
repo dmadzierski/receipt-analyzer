@@ -154,12 +154,14 @@ public class TransactionFacade {
     }
 
     @Transactional(readOnly = true)
-    public Optional<BigDecimal> findExpenseAmount(AuthenticatedUser user, UUID transactionId) {
+    public Optional<TransactionSummaryDto> findTransactionSummary(AuthenticatedUser user, UUID transactionId) {
         return transactionRepository.findAccessible(transactionId, user.toUserQuery())
-            .filter(transaction -> !transaction.isTransfer())
-            .map(BankTransaction::getAmount)
-            .filter(amount -> amount.signum() < 0)
-            .map(BigDecimal::negate);
+            .map(transaction -> new TransactionSummaryDto(transaction.getId(), transaction.getWallet().id(), transaction.getTransactionDate(),
+                transaction.getAmount(), transaction.isTransfer()));
+    }
+
+    public List<BankTransactionDto> findIncomingTransactions(AuthenticatedUser user, UUID walletId) {
+        return transactionQueryRepository.findIncoming(walletId, user.id());
     }
 
     public List<BankTransactionDto> findTransactions(AuthenticatedUser user, Collection<UUID> transactionIds) {

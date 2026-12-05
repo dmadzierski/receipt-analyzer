@@ -24,14 +24,14 @@ class SqlDebt extends VersionedEntity {
 
     @Column(name = "owner_id")
     private UUID ownerId;
+    @Column(name = "wallet_id")
+    private UUID walletId;
     @Column(name = "person_id")
     private UUID personId;
     @Column(name = "transaction_id")
     private UUID transactionId;
     @Column(precision = 14, scale = 2)
     private BigDecimal amount;
-    @Column(precision = 14, scale = 2)
-    private BigDecimal returnedAmount;
 
     static SqlDebt fromDebt(Debt debt) {
         SqlDebt sql = new SqlDebt();
@@ -40,14 +40,14 @@ class SqlDebt extends VersionedEntity {
         sql.setCreatedDate(debt.getCreatedDate());
         sql.setModifiedDate(debt.getModifiedDate());
         sql.setOwnerId(debt.getOwner().id());
+        sql.setWalletId(debt.getWalletId());
         sql.setPersonId(debt.getPersonId());
         sql.setTransactionId(debt.getTransactionId());
         sql.setAmount(debt.getAmount());
-        sql.setReturnedAmount(debt.getReturnedAmount());
         return sql;
     }
 
     Debt toDebt() {
-        return Debt.restore(id, version, createdDate, modifiedDate, new UserQuery(ownerId), personId, transactionId, amount, returnedAmount);
+        return Debt.restore(id, version, createdDate, modifiedDate, new UserQuery(ownerId), walletId, personId, transactionId, amount);
     }
 }

@@ -1,0 +1,81 @@
+.row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.row mat-form-field {
+  flex: 1;
+}
+
+.wide {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.hint,
+.muted {
+  color: #6b6b66;
+  font-size: 13px;
+}
+
+.hint {
+  margin: 0 0 12px;
+}
+
+h3 {
+  margin: 8px 0 4px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.allocations {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.allocations th,
+.allocations td {
+  padding: 4px 6px;
+  border-bottom: 1px solid #e6e6e1;
+  text-align: left;
+}
+
+.allocations th {
+  font-weight: 500;
+  color: #6b6b66;
+}
+
+.allocations .number {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.allocations .transaction {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.allocation-input {
+  width: 90px;
+  padding: 4px 6px;
+  border: 1px solid #c9c9c3;
+  border-radius: 4px;
+  font: inherit;
+  text-align: right;
+}
+
+.allocation-input.invalid {
+  border-color: #b3261e;
+}
+
+.totals {
+  margin-top: 12px;
+}
+
+.totals.invalid strong {
+  color: #b3261e;
+}

@@ -21,6 +21,9 @@ interface MongoTransactionRepository extends MongoRepository<MongoTransaction, U
     List<MongoTransaction> findInPeriod(Collection<UUID> walletIds, UUID ownerId, LocalDate from, LocalDate to);
 
     List<MongoTransaction> findAllByIdInAndOwnerId(Collection<UUID> ids, UUID ownerId);
+
+    @Query("{ walletId: ?0, ownerId: ?1, transferTransactionId: null }")
+    List<MongoTransaction> findNotTransfers(UUID walletId, UUID ownerId, Sort sort);
 }
 
 @Repository
@@ -46,5 +49,13 @@ class TransactionQueryRepositoryImpl implements TransactionQueryRepository {
     @Override
     public List<BankTransactionDto> findAllByIds(Collection<UUID> transactionIds, UUID ownerId) {
         return repository.findAllByIdInAndOwnerId(transactionIds, ownerId).stream().map(MongoTransaction::toDto).toList();
+    }
+
+    @Override
+    public List<BankTransactionDto> findIncoming(UUID walletId, UUID ownerId) {
+        return repository.findNotTransfers(walletId, ownerId, Sort.by(Sort.Direction.DESC, "transactionDate")).stream()
+            .map(MongoTransaction::toDto)
+            .filter(transaction -> transaction.amount().signum() > 0)
+            .toList();
     }
 }

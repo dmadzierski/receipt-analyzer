@@ -92,6 +92,31 @@ class CategoryStatisticsIT extends IntegrationTest {
     }
 
     @Test
+    void purchaseRepaymentCountsAsOwnSpendingInItsCategory() {
+        UUID person = jdbcTemplate.queryForObject(
+            "INSERT INTO person (id, created_date, owner_id, name) VALUES (gen_random_uuid(), now(), ?, 'Kasia') RETURNING id",
+            UUID.class, user.id());
+        insertDebt(person, transactionId(homeWallet, "-100.00"), "7.00");
+        UUID debt = jdbcTemplate.queryForObject("SELECT id FROM debt WHERE person_id = ?", UUID.class, person);
+        UUID repayment = jdbcTemplate.queryForObject("INSERT INTO repayment (id, created_date, owner_id, wallet_id, person_id, repayment_date, "
+                + "amount, kind, description, category_id) VALUES (gen_random_uuid(), now(), ?, ?, ?, DATE '2026-11-15', 7.00, 'PURCHASE', "
+                + "'Kawa', ?) RETURNING id",
+            UUID.class, user.id(), homeWallet, person, dairy);
+        jdbcTemplate.update("INSERT INTO repayment_allocation (repayment_id, debt_id, amount) VALUES (?, ?, 7.00)", repayment, debt);
+        flush();
+
+        GetCategoryStatisticsResponse statistics = statisticsFacade.getCategoryStatistics(user, List.of(homeWallet, cardWallet), FROM, TO, false);
+
+        assertThat(statistics.totalSpent()).isEqualByComparingTo("138.00");
+        assertThat(statistics.categories())
+            .extracting(GetCategoryStatisticsResponse.Category::categoryId, category -> category.amount().stripTrailingZeros().toPlainString())
+            .containsExactly(tuple(fuel, "94"), tuple(null, "25"), tuple(dairy, "19"));
+        assertThat(statistics.categories().getLast().transactions())
+            .extracting(GetCategoryStatisticsResponse.Transaction::counterparty, GetCategoryStatisticsResponse.Transaction::description)
+            .containsExactly(tuple("Kasia", "Kawa"));
+    }
+
+    @Test
     void debtsOfOtherPeopleAreSubtractedFromTheirTransactionsInProportion() {
         UUID person = jdbcTemplate.queryForObject(
             "INSERT INTO person (id, created_date, owner_id, name) VALUES (gen_random_uuid(), now(), ?, 'Kasia') RETURNING id",
@@ -175,8 +200,9 @@ class CategoryStatisticsIT extends IntegrationTest {
     }
 
     private void insertDebt(UUID personId, UUID transactionId, String amount) {
-        jdbcTemplate.update("INSERT INTO debt (id, created_date, owner_id, person_id, transaction_id, amount) "
-            + "VALUES (gen_random_uuid(), now(), ?, ?, ?, CAST(? AS numeric))", user.id(), personId, transactionId, amount);
+        jdbcTemplate.update("INSERT INTO debt (id, created_date, owner_id, person_id, transaction_id, wallet_id, amount) "
+                + "SELECT gen_random_uuid(), now(), ?, ?, t.id, t.wallet_id, CAST(? AS numeric) FROM bank_transaction t WHERE t.id = ?",
+            user.id(), personId, amount, transactionId);
     }
 
     private UUID insertCategory(String name) {

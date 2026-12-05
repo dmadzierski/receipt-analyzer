@@ -13,6 +13,7 @@ class DebtSnapshotSource implements ReadModelSnapshotSource {
 
     private final SqlPersonRepository personRepository;
     private final SqlDebtRepository debtRepository;
+    private final SqlRepaymentRepository repaymentRepository;
 
     @Override
     public int order() {
@@ -23,6 +24,7 @@ class DebtSnapshotSource implements ReadModelSnapshotSource {
     public Stream<IntegrationEvent> snapshots() {
         return Stream.concat(
             personRepository.findAll().stream().map(SqlPerson::toPerson).map(DebtEventMapper::changed),
-            debtRepository.findAll().stream().map(SqlDebt::toDebt).map(DebtEventMapper::changed));
+            Stream.concat(debtRepository.findAll().stream().map(SqlDebt::toDebt).map(DebtEventMapper::changed),
+                repaymentRepository.findAll().stream().map(SqlRepayment::toRepayment).map(DebtEventMapper::changed)));
     }
 }

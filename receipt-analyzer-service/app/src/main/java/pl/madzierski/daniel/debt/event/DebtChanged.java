@@ -6,6 +6,6 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-public record DebtChanged(UUID id, long version, UUID ownerId, UUID personId, UUID transactionId, BigDecimal amount,
-                          BigDecimal returnedAmount, LocalDateTime createdDate) implements AggregateChanged {
+public record DebtChanged(UUID id, long version, UUID ownerId, UUID walletId, UUID personId, UUID transactionId, BigDecimal amount,
+                          LocalDateTime createdDate) implements AggregateChanged {
 }

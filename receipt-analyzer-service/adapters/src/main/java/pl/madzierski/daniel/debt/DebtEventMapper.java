@@ -4,6 +4,7 @@ import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import pl.madzierski.daniel.debt.event.DebtChanged;
 import pl.madzierski.daniel.debt.event.PersonChanged;
+import pl.madzierski.daniel.debt.event.RepaymentChanged;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 final class DebtEventMapper {
@@ -13,7 +14,15 @@ final class DebtEventMapper {
     }
 
     static DebtChanged changed(Debt debt) {
-        return new DebtChanged(debt.getId(), debt.getVersion(), debt.getOwner().id(), debt.getPersonId(), debt.getTransactionId(),
-            debt.getAmount(), debt.getReturnedAmount(), debt.getCreatedDate());
+        return new DebtChanged(debt.getId(), debt.getVersion(), debt.getOwner().id(), debt.getWalletId(), debt.getPersonId(),
+            debt.getTransactionId(), debt.getAmount(), debt.getCreatedDate());
+    }
+
+    static RepaymentChanged changed(Repayment repayment) {
+        return new RepaymentChanged(repayment.getId(), repayment.getVersion(), repayment.getOwner().id(), repayment.getWalletId(),
+            repayment.getPersonId(), repayment.getDate(), repayment.getAmount(), repayment.getKind().name(), repayment.getDescription(),
+            repayment.getCategoryId(), repayment.getTransactionId(),
+            repayment.getAllocations().stream().map(allocation -> new RepaymentChanged.Allocation(allocation.debtId(), allocation.amount())).toList(),
+            repayment.getCreatedDate());
     }
 }

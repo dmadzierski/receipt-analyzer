@@ -13,4 +13,6 @@ public interface TransactionQueryRepository {
     Collection<BankTransactionDto> findAllByWallets(Collection<UUID> walletIds, UUID ownerId, LocalDate from, LocalDate to);
 
     List<BankTransactionDto> findAllByIds(Collection<UUID> transactionIds, UUID ownerId);
+
+    List<BankTransactionDto> findIncoming(UUID walletId, UUID ownerId);
 }

@@ -1,7 +1,15 @@
 import {HttpClient} from '@angular/common/http';
 import {inject, Injectable} from '@angular/core';
 import {map, Observable} from 'rxjs';
-import {CreatePersonResponse, DebtListResponse, NewDebt, PersonListResponse, TransactionDebt} from '../model/debt.model';
+import {
+  CreatePersonResponse,
+  DebtListResponse,
+  IncomingTransactionsResponse,
+  NewDebt,
+  NewRepayment,
+  PersonListResponse,
+  TransactionDebt
+} from '../model/debt.model';
 
 @Injectable({
   providedIn: 'root',
@@ -17,12 +25,12 @@ export class DebtService {
     return this.httpClient.post<CreatePersonResponse>('/api/persons', {name});
   }
 
-  getDebts(): Observable<DebtListResponse> {
-    return this.httpClient.get<DebtListResponse>('/api/debts');
+  getDebts(walletIds: string[]): Observable<DebtListResponse> {
+    return this.httpClient.get<DebtListResponse>('/api/debts', {params: {walletIds: walletIds.join(',')}});
   }
 
-  getDebtsByTransaction(): Observable<Map<string, TransactionDebt[]>> {
-    return this.getDebts().pipe(map(response => {
+  getDebtsByTransaction(walletId: string): Observable<Map<string, TransactionDebt[]>> {
+    return this.getDebts([walletId]).pipe(map(response => {
       const byTransaction = new Map<string, TransactionDebt[]>();
       response.persons.forEach(person => person.debts.forEach(debt => {
         const debts = byTransaction.get(debt.transactionId) ?? [];
@@ -37,11 +45,23 @@ export class DebtService {
     return this.httpClient.post<{ ids: string[] }>('/api/debts', {transactionId, debts});
   }
 
-  updateDebt(debtId: string, amount: number, returnedAmount: number, version: number): Observable<{ id: string }> {
-    return this.httpClient.put<{ id: string }>(`/api/debts/${debtId}`, {amount, returnedAmount, version});
+  updateDebt(debtId: string, amount: number, version: number): Observable<{ id: string }> {
+    return this.httpClient.put<{ id: string }>(`/api/debts/${debtId}`, {amount, version});
   }
 
   deleteDebt(debtId: string): Observable<void> {
     return this.httpClient.delete<void>(`/api/debts/${debtId}`);
+  }
+
+  createRepayment(repayment: NewRepayment): Observable<{ id: string }> {
+    return this.httpClient.post<{ id: string }>('/api/repayments', repayment);
+  }
+
+  deleteRepayment(repaymentId: string): Observable<void> {
+    return this.httpClient.delete<void>(`/api/repayments/${repaymentId}`);
+  }
+
+  getIncomingTransactions(walletId: string): Observable<IncomingTransactionsResponse> {
+    return this.httpClient.get<IncomingTransactionsResponse>('/api/repayments/incoming-transactions', {params: {walletId}});
   }
 }

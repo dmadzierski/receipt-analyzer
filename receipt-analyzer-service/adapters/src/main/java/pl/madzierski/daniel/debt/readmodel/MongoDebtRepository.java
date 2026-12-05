@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.UUID;
 
 interface MongoDebtRepository extends MongoRepository<MongoDebt, UUID> {
-    List<MongoDebt> findAllByOwnerId(UUID ownerId);
+    List<MongoDebt> findAllByWalletIdInAndOwnerId(Collection<UUID> walletIds, UUID ownerId);
 
     List<MongoDebt> findAllByTransactionIdInAndOwnerId(Collection<UUID> transactionIds, UUID ownerId);
 }
@@ -23,8 +23,8 @@ class DebtQueryRepositoryImpl implements DebtQueryRepository {
     private final MongoDebtRepository repository;
 
     @Override
-    public List<DebtDto> findAllByOwner(UUID ownerId) {
-        return repository.findAllByOwnerId(ownerId).stream().map(MongoDebt::toDto).toList();
+    public List<DebtDto> findAllByWallets(Collection<UUID> walletIds, UUID ownerId) {
+        return repository.findAllByWalletIdInAndOwnerId(walletIds, ownerId).stream().map(MongoDebt::toDto).toList();
     }
 
     @Override

@@ -9,11 +9,15 @@ import pl.madzierski.daniel.event.EventPublisher;
 import pl.madzierski.daniel.user.model.UserQuery;
 
 import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 interface SqlDebtRepository extends JpaRepository<SqlDebt, UUID> {
     Optional<SqlDebt> findByIdAndOwnerId(UUID id, UUID ownerId);
+
+    List<SqlDebt> findAllByIdInAndOwnerId(Collection<UUID> ids, UUID ownerId);
 
     @Query("SELECT COALESCE(SUM(d.amount), 0) FROM SqlDebt d WHERE d.transactionId = :transactionId")
     BigDecimal sumAmountByTransactionId(UUID transactionId);
@@ -40,6 +44,11 @@ class DebtRepositoryImpl implements DebtRepository {
     @Override
     public Optional<Debt> findAccessible(UUID debtId, UserQuery user) {
         return repository.findByIdAndOwnerId(debtId, user.id()).map(SqlDebt::toDebt);
+    }
+
+    @Override
+    public List<Debt> findAllAccessible(Collection<UUID> debtIds, UserQuery user) {
+        return repository.findAllByIdInAndOwnerId(debtIds, user.id()).stream().map(SqlDebt::toDebt).toList();
     }
 
     @Override

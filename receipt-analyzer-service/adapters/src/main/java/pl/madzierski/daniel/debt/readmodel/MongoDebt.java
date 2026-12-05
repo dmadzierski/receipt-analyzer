@@ -11,15 +11,15 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Document("debts")
-record MongoDebt(@Id UUID id, long version, @Indexed UUID ownerId, UUID personId, @Indexed UUID transactionId, BigDecimal amount,
-                 BigDecimal returnedAmount, LocalDateTime createdDate) {
+record MongoDebt(@Id UUID id, long version, @Indexed UUID ownerId, @Indexed UUID walletId, UUID personId, @Indexed UUID transactionId,
+                 BigDecimal amount, LocalDateTime createdDate) {
 
     static MongoDebt fromEvent(DebtChanged event) {
-        return new MongoDebt(event.id(), event.version(), event.ownerId(), event.personId(), event.transactionId(), event.amount(),
-            event.returnedAmount(), event.createdDate());
+        return new MongoDebt(event.id(), event.version(), event.ownerId(), event.walletId(), event.personId(), event.transactionId(),
+            event.amount(), event.createdDate());
     }
 
     DebtDto toDto() {
-        return new DebtDto(id, version, personId, transactionId, amount, returnedAmount, createdDate);
+        return new DebtDto(id, version, walletId, personId, transactionId, amount, createdDate);
     }
 }

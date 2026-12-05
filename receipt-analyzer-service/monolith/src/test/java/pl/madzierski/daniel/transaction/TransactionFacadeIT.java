@@ -203,8 +203,8 @@ class TransactionFacadeIT extends IntegrationTest {
         UUID person = jdbcTemplate.queryForObject(
             "INSERT INTO person (id, created_date, owner_id, name) VALUES (gen_random_uuid(), now(), ?, 'Kasia') RETURNING id",
             UUID.class, user.id());
-        jdbcTemplate.update("INSERT INTO debt (id, created_date, owner_id, person_id, transaction_id, amount) "
-            + "VALUES (gen_random_uuid(), now(), ?, ?, ?, 1.00)", user.id(), person, transactionId);
+        jdbcTemplate.update("INSERT INTO debt (id, created_date, owner_id, person_id, transaction_id, wallet_id, amount) "
+            + "SELECT gen_random_uuid(), now(), ?, ?, t.id, t.wallet_id, 1.00 FROM bank_transaction t WHERE t.id = ?", user.id(), person, transactionId);
 
         assertError(() -> transactionFacade.deleteTransaction(user, transactionId), AppRuntimeExceptionMessages.TRANSACTION_HAS_DEBTS);
     }
@@ -279,21 +279,22 @@ class TransactionFacadeIT extends IntegrationTest {
         UUID person = jdbcTemplate.queryForObject(
             "INSERT INTO person (id, created_date, owner_id, name) VALUES (gen_random_uuid(), now(), ?, 'Kasia') RETURNING id",
             UUID.class, user.id());
-        jdbcTemplate.update("INSERT INTO debt (id, created_date, owner_id, person_id, transaction_id, amount) "
-            + "VALUES (gen_random_uuid(), now(), ?, ?, ?, 1.00)", user.id(), person, transactionId);
+        jdbcTemplate.update("INSERT INTO debt (id, created_date, owner_id, person_id, transaction_id, wallet_id, amount) "
+            + "SELECT gen_random_uuid(), now(), ?, ?, t.id, t.wallet_id, 1.00 FROM bank_transaction t WHERE t.id = ?", user.id(), person, transactionId);
 
         assertError(() -> transactionFacade.markTransfer(user, transactionId,
             new MarkTransferRequest(savings, version("bank_transaction", transactionId))), AppRuntimeExceptionMessages.TRANSACTION_HAS_DEBTS);
     }
 
     @Test
-    void transferCannotBeSplitIntoDebts() {
+    void transferIsReportedInTransactionSummary() {
         UUID savings = createWallet(user.id(), "Oszczędności");
         UUID transactionId = firstTransactionId();
         transactionFacade.markTransfer(user, transactionId, new MarkTransferRequest(savings, version("bank_transaction", transactionId)));
         flush();
 
-        assertThat(transactionFacade.findExpenseAmount(user, transactionId)).isEmpty();
+        assertThat(transactionFacade.findTransactionSummary(user, transactionId))
+            .hasValueSatisfying(summary -> assertThat(summary.transfer()).isTrue());
     }
 
     @Test

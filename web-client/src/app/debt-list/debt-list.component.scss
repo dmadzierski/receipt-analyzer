@@ -107,7 +107,7 @@
 }
 
 .debt-table .row-actions {
-  width: 96px;
+  width: 56px;
   text-align: right;
   white-space: nowrap;
 }
@@ -118,14 +118,35 @@
   white-space: nowrap;
 }
 
-.returned-input {
-  width: 100%;
+.returned-value {
+  display: block;
   margin-bottom: 4px;
-  padding: 4px 6px;
-  border: 1px solid #c9c9c3;
-  border-radius: 4px;
-  font: inherit;
   text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.person header button {
+  margin-left: auto;
+}
+
+.person h4 {
+  margin: 16px 0 4px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #6b6b66;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.wallet,
+.chip {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #efefea;
+  font-size: 12px;
 }
 
 .settled td {

@@ -22,51 +22,65 @@ class Debt {
     private LocalDateTime createdDate;
     private LocalDateTime modifiedDate;
     private UserQuery owner;
+    private UUID walletId;
     private UUID personId;
     private UUID transactionId;
     private BigDecimal amount;
-    private BigDecimal returnedAmount;
 
-    static Debt create(UUID personId, UUID transactionId, BigDecimal amount, UserQuery owner) {
-        ensureAmounts(amount, BigDecimal.ZERO);
+    static Debt create(UUID personId, UUID transactionId, UUID walletId, BigDecimal amount, UserQuery owner) {
+        ensureAmount(amount);
         return builder()
             .owner(owner)
+            .walletId(walletId)
             .personId(personId)
             .transactionId(transactionId)
             .amount(amount)
-            .returnedAmount(BigDecimal.ZERO)
             .build();
     }
 
-    static Debt restore(UUID id, Long version, LocalDateTime createdDate, LocalDateTime modifiedDate, UserQuery owner, UUID personId,
-                        UUID transactionId, BigDecimal amount, BigDecimal returnedAmount) {
+    static Debt restore(UUID id, Long version, LocalDateTime createdDate, LocalDateTime modifiedDate, UserQuery owner, UUID walletId,
+                        UUID personId, UUID transactionId, BigDecimal amount) {
         return builder()
             .id(id)
             .version(version)
             .createdDate(createdDate)
             .modifiedDate(modifiedDate)
             .owner(owner)
+            .walletId(walletId)
             .personId(personId)
             .transactionId(transactionId)
             .amount(amount)
-            .returnedAmount(returnedAmount)
             .build();
     }
 
-    void change(BigDecimal amount, BigDecimal returnedAmount) {
-        ensureAmounts(amount, returnedAmount);
+    static boolean fitInExpense(BigDecimal debtsTotal, BigDecimal expenseAmount) {
+        return debtsTotal.compareTo(expenseAmount.negate()) <= 0;
+    }
+
+    boolean belongsTo(UUID personId, UUID walletId) {
+        return this.personId.equals(personId) && this.walletId.equals(walletId);
+    }
+
+    BigDecimal remaining(BigDecimal returned) {
+        return amount.subtract(returned);
+    }
+
+    boolean canTake(BigDecimal allocation, BigDecimal returned) {
+        return allocation.compareTo(remaining(returned)) <= 0;
+    }
+
+    boolean canChangeAmountTo(BigDecimal amount, BigDecimal returned) {
+        return amount != null && amount.signum() > 0 && amount.compareTo(returned) >= 0;
+    }
+
+    void changeAmount(BigDecimal amount, BigDecimal returned) {
+        if (!canChangeAmountTo(amount, returned))
+            throw new AppIllegalStateException(AppIllegalStateExceptionMessages.DEBT_AMOUNT_INVALID);
         this.amount = amount;
-        this.returnedAmount = returnedAmount;
     }
 
-    BigDecimal remaining() {
-        return amount.subtract(returnedAmount);
-    }
-
-    private static void ensureAmounts(BigDecimal amount, BigDecimal returnedAmount) {
+    private static void ensureAmount(BigDecimal amount) {
         if (amount == null || amount.signum() <= 0)
             throw new AppIllegalStateException(AppIllegalStateExceptionMessages.DEBT_AMOUNT_INVALID);
-        if (returnedAmount == null || returnedAmount.signum() < 0 || returnedAmount.compareTo(amount) > 0)
-            throw new AppIllegalStateException(AppIllegalStateExceptionMessages.DEBT_RETURNED_AMOUNT_INVALID);
     }
 }

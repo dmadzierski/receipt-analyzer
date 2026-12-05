@@ -53,7 +53,7 @@
     "TRANSACTION_FORMAT_NOT_SUPPORTED": "This bank file format is not supported.",
     "RECEIPT_ALREADY_ATTACHED": "This receipt is already attached to another transaction.",
     "TRANSACTION_CATEGORY_FROM_RECEIPT": "The categories of a transaction with a receipt come from the receipt products.",
-    "TRANSACTION_HAS_DEBTS": "This transaction is split with other people. Delete its debts first.",
+    "TRANSACTION_HAS_DEBTS": "This transaction is used by debts or repayments. Remove them first.",
     "TRANSACTION_IN_TRANSFER": "This transaction is a transfer between wallets. Unmark the transfer first.",
     "TRANSACTION_ALREADY_TRANSFER": "This transaction is already a transfer between wallets.",
     "TRANSFER_SAME_WALLET": "Choose another wallet for the transfer.",
@@ -62,7 +62,13 @@
     "PERSON_IN_USE": "This person still has debts and cannot be deleted.",
     "DEBT_NOT_FOUND": "The debt does not exist or has been deleted.",
     "DEBT_EXCEEDS_TRANSACTION": "The debts are larger than the transaction amount.",
-    "DEBT_RETURNED_TOO_HIGH": "The returned amount cannot be larger than the debt.",
+    "DEBT_BELOW_RETURNED": "The debt cannot be smaller than what has already been returned.",
+    "DEBT_HAS_REPAYMENTS": "This debt has repayments. Delete them first.",
+    "REPAYMENT_NOT_FOUND": "The repayment does not exist or has been deleted.",
+    "REPAYMENT_INVALID": "The repayment is not valid.",
+    "REPAYMENT_EXCEEDS_DEBT": "The repayment is larger than what is left of the debt.",
+    "REPAYMENT_ALLOCATION_MISMATCH": "The amounts taken from the debts must add up to the repayment.",
+    "REPAYMENT_TRANSACTION_INVALID": "Choose an incoming transaction of this wallet that is not used by another repayment and is not smaller than the repayment.",
     "VERSION_CONFLICT": "This data was changed in another window or by someone else. The latest version has been loaded, apply your changes again."
   }
 }

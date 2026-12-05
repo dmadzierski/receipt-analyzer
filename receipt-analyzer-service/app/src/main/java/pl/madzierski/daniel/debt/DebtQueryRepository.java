@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 public interface DebtQueryRepository {
-    List<DebtDto> findAllByOwner(UUID ownerId);
+    List<DebtDto> findAllByWallets(Collection<UUID> walletIds, UUID ownerId);
 
     List<DebtDto> findAllByTransactionIds(Collection<UUID> transactionIds, UUID ownerId);
 }

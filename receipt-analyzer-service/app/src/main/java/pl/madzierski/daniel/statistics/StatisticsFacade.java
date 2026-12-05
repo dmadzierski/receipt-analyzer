@@ -14,6 +14,7 @@ import pl.madzierski.daniel.user.model.AuthenticatedUser;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +40,9 @@ public class StatisticsFacade {
         List<CategorySpendingDto> spending = transactionFacade.findCategorySpending(user, walletIds, from, to.plusDays(1), includeTransfers);
         Map<UUID, BigDecimal> debts = debtFacade.findDebtTotalsByTransactionIds(user,
             spending.stream().map(CategorySpendingDto::transactionId).distinct().toList());
-        return new GetCategoryStatisticsResponse(subtractDebts(spending, debts));
+        List<CategorySpendingDto> ownSpending = new ArrayList<>(subtractDebts(spending, debts));
+        ownSpending.addAll(debtFacade.findPurchaseRepayments(user, walletIds, from, to.plusDays(1)));
+        return new GetCategoryStatisticsResponse(ownSpending);
     }
 
     private static List<CategorySpendingDto> subtractDebts(List<CategorySpendingDto> spending, Map<UUID, BigDecimal> debts) {

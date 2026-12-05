@@ -3,6 +3,17 @@
   <mat-slide-toggle [checked]="showSettled()" (change)="showSettled.set($event.checked)">Show settled</mat-slide-toggle>
 </div>
 
+<div class="list-form">
+  <mat-form-field subscriptSizing="dynamic">
+    <mat-label>Wallets</mat-label>
+    <mat-select multiple [(ngModel)]="walletIds" (selectionChange)="load()">
+      @for (wallet of wallets(); track wallet.id) {
+        <mat-option [value]="wallet.id">{{ wallet.name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</div>
+
 @if (debts(); as summary) {
   <div class="summary">
     <div class="tile main">
@@ -30,53 +41,89 @@
       <header>
         <h3>{{ person.name }}</h3>
         <span class="person-remaining">owes {{ person.remaining | number: '1.2-2' }} zł</span>
+        @if (person.remaining > 0) {
+          <button mat-stroked-button type="button" (click)="addRepayment(person)">
+            <mat-icon>payments</mat-icon>
+            Add repayment
+          </button>
+        }
       </header>
       <div class="person-progress">
         <mat-progress-bar mode="determinate" [value]="progress(person.returned, person.amount)"></mat-progress-bar>
         <span class="muted">{{ person.returned | number: '1.2-2' }} of {{ person.amount | number: '1.2-2' }} zł returned</span>
       </div>
 
-      <table class="debt-table">
-        <thead>
-        <tr>
-          <th class="date">Date</th>
-          <th>Transaction</th>
-          <th class="number">Debt</th>
-          <th class="returned">Returned</th>
-          <th class="number">Remaining</th>
-          <th class="row-actions"></th>
-        </tr>
-        </thead>
-        <tbody>
-          @for (debt of person.debts; track debt.id) {
-            <tr [class.settled]="debt.remaining === 0">
-              <td class="date">{{ debt.transactionDate | date: 'dd.MM.yyyy' }}</td>
-              <td class="transaction" [title]="debt.description ?? ''">
-                {{ debt.counterparty ?? '' }}
-                <span class="muted">{{ debt.description ?? '' }}</span>
-              </td>
-              <td class="number">{{ debt.amount | number: '1.2-2' }} zł</td>
-              <td class="returned">
-                <input class="returned-input" type="number" min="0" step="0.01" [max]="debt.amount"
-                       [ngModel]="returnedDraft(debt)" (ngModelChange)="returnedDrafts.set(debt.id, $event)"
-                       (blur)="saveReturned(debt, returnedDraft(debt))" (keydown.enter)="saveReturned(debt, returnedDraft(debt))"/>
-                <mat-progress-bar mode="determinate" [value]="progress(debt.returnedAmount, debt.amount)"></mat-progress-bar>
-              </td>
-              <td class="number">{{ debt.remaining | number: '1.2-2' }} zł</td>
-              <td class="row-actions">
-                @if (debt.remaining > 0) {
-                  <button mat-icon-button type="button" matTooltip="Mark as fully returned" (click)="settle(debt)">
-                    <mat-icon>done_all</mat-icon>
+      <div class="table-scroll">
+        <table class="debt-table">
+          <thead>
+          <tr>
+            <th class="date">Date</th>
+            <th>Transaction</th>
+            <th class="number">Debt</th>
+            <th class="returned">Returned</th>
+            <th class="number">Remaining</th>
+            <th class="row-actions"></th>
+          </tr>
+          </thead>
+          <tbody>
+            @for (debt of person.debts; track debt.id) {
+              <tr [class.settled]="debt.remaining === 0">
+                <td class="date">{{ debt.transactionDate | date: 'dd.MM.yyyy' }}</td>
+                <td class="transaction" [title]="debt.description ?? ''">
+                  {{ debt.counterparty ?? '' }}
+                  <span class="muted">{{ debt.description ?? '' }}</span>
+                  @if (walletIds.length > 1) {
+                    <span class="wallet">{{ walletName(debt.walletId) }}</span>
+                  }
+                </td>
+                <td class="number">{{ debt.amount | number: '1.2-2' }} zł</td>
+                <td class="returned">
+                  <span class="returned-value">{{ debt.returned | number: '1.2-2' }} zł</span>
+                  <mat-progress-bar mode="determinate" [value]="progress(debt.returned, debt.amount)"></mat-progress-bar>
+                </td>
+                <td class="number">{{ debt.remaining | number: '1.2-2' }} zł</td>
+                <td class="row-actions">
+                  <button mat-icon-button type="button" [disabled]="debt.returned > 0"
+                          [matTooltip]="debt.returned > 0 ? 'Delete its repayments first' : 'Delete debt'" (click)="remove(debt, person)">
+                    <mat-icon>delete</mat-icon>
                   </button>
-                }
-                <button mat-icon-button type="button" matTooltip="Delete debt" (click)="remove(debt, person)">
-                  <mat-icon>delete</mat-icon>
-                </button>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (person.repayments.length > 0) {
+        <h4>Repayments</h4>
+        <div class="table-scroll">
+          <table class="debt-table">
+            <tbody>
+              @for (repayment of person.repayments; track repayment.id) {
+                <tr>
+                  <td class="date">{{ repayment.date | date: 'dd.MM.yyyy' }}</td>
+                  <td class="transaction">
+                    {{ kindLabels[repayment.kind] }}
+                    @if (repayment.categoryId) {
+                      <span class="chip">{{ categoryName(repayment.categoryId) }}</span>
+                    }
+                    <span class="muted">{{ repayment.description ?? '' }}</span>
+                    @if (walletIds.length > 1) {
+                      <span class="wallet">{{ walletName(repayment.walletId) }}</span>
+                    }
+                  </td>
+                  <td class="number">{{ repayment.amount | number: '1.2-2' }} zł</td>
+                  <td class="row-actions">
+                    <button mat-icon-button type="button" matTooltip="Delete repayment" (click)="removeRepayment(repayment, person)">
+                      <mat-icon>delete</mat-icon>
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
     </section>
   } @empty {
     <p class="muted empty">

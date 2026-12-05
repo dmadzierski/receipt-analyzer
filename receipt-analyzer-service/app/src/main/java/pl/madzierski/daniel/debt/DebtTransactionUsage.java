@@ -9,9 +9,10 @@ import java.util.UUID;
 class DebtTransactionUsage implements TransactionUsage {
 
     private final DebtRepository debtRepository;
+    private final RepaymentRepository repaymentRepository;
 
     @Override
     public boolean isTransactionUsed(UUID transactionId) {
-        return debtRepository.existsByTransactionId(transactionId);
+        return debtRepository.existsByTransactionId(transactionId) || repaymentRepository.existsByTransactionId(transactionId);
     }
 }

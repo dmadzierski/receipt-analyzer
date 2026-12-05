@@ -1,0 +1,109 @@
+<h2 mat-dialog-title>Repayment from {{ data.person.name }}</h2>
+<mat-dialog-content>
+  @if (wallets.length === 0) {
+    <p class="muted">{{ data.person.name }} owes you nothing.</p>
+  } @else {
+    <div class="row">
+      <mat-form-field subscriptSizing="dynamic">
+        <mat-label>Wallet</mat-label>
+        <mat-select [(ngModel)]="walletId" (selectionChange)="walletChanged()">
+          @for (wallet of wallets; track wallet.id) {
+            <mat-option [value]="wallet.id">{{ wallet.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field subscriptSizing="dynamic">
+        <mat-label>How</mat-label>
+        <mat-select [(ngModel)]="kind" (selectionChange)="kindChanged()">
+          @for (option of kinds; track option) {
+            <mat-option [value]="option">{{ kindLabels[option] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <p class="hint">
+      @switch (kind) {
+        @case ('CASH') { The amount is added to the wallet balance. }
+        @case ('TRANSFER') { Pick the incoming transfer imported from the bank; the balance already includes it. }
+        @case ('PURCHASE') { What they bought for you counts as your spending in the chosen category. }
+      }
+    </p>
+
+    @if (kind === 'TRANSFER') {
+      <mat-form-field subscriptSizing="dynamic" class="wide">
+        <mat-label>Incoming transfer</mat-label>
+        <input matInput placeholder="Search by date, sender, description or amount" [matAutocomplete]="transfers"
+               [ngModel]="transferSearch()" (ngModelChange)="searchTransfers($event)"/>
+        <mat-autocomplete #transfers="matAutocomplete" (optionSelected)="transferSelected($event.option.value)">
+          @for (transaction of filteredIncoming(); track transaction.id) {
+            <mat-option [value]="transaction">{{ transferLabel(transaction) }}</mat-option>
+          } @empty {
+            <mat-option disabled>No matching incoming transfers</mat-option>
+          }
+        </mat-autocomplete>
+      </mat-form-field>
+    }
+    @if (kind === 'PURCHASE') {
+      <mat-form-field subscriptSizing="dynamic" class="wide">
+        <mat-label>Category</mat-label>
+        <mat-select [(ngModel)]="categoryId">
+          <mat-option [value]="null">No category</mat-option>
+          @for (category of data.categories; track category.id) {
+            <mat-option [value]="category.id">{{ category.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+
+    <div class="row">
+      <mat-form-field subscriptSizing="dynamic">
+        <mat-label>Date</mat-label>
+        <input matInput type="date" [(ngModel)]="date" [readonly]="kind === 'TRANSFER'"/>
+      </mat-form-field>
+      <mat-form-field subscriptSizing="dynamic">
+        <mat-label>Amount</mat-label>
+        <input matInput type="number" min="0" step="0.01" [(ngModel)]="amount" (ngModelChange)="distribute()"
+               [max]="selectedTransaction?.amount ?? null"/>
+        <span matTextSuffix>zł</span>
+      </mat-form-field>
+    </div>
+    <mat-form-field subscriptSizing="dynamic" class="wide">
+      <mat-label>Description</mat-label>
+      <input matInput maxlength="500" [(ngModel)]="description"/>
+    </mat-form-field>
+
+    <h3>Taken from debts</h3>
+    <table class="allocations">
+      <thead>
+      <tr>
+        <th>Date</th>
+        <th>Transaction</th>
+        <th class="number">Owes</th>
+        <th class="number">Repaid now</th>
+      </tr>
+      </thead>
+      <tbody>
+        @for (row of rows; track row.debt.id) {
+          <tr>
+            <td>{{ row.debt.transactionDate | date: 'dd.MM.yyyy' }}</td>
+            <td class="transaction">{{ row.debt.counterparty ?? '' }} <span class="muted">{{ row.debt.description ?? '' }}</span></td>
+            <td class="number">{{ row.debt.remaining | number: '1.2-2' }} zł</td>
+            <td class="number">
+              <input class="allocation-input" type="number" min="0" step="0.01" [max]="row.debt.remaining" [(ngModel)]="row.amount"
+                     [class.invalid]="(row.amount ?? 0) > row.debt.remaining"/>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <p class="totals" [class.invalid]="allocated !== (amount ?? 0)">
+      Allocated <strong>{{ allocated | number: '1.2-2' }}</strong> of {{ (amount ?? 0) | number: '1.2-2' }} zł
+      · owed in this wallet {{ owed | number: '1.2-2' }} zł
+    </p>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="distribute()" [disabled]="!amount">Oldest first</button>
+  <button mat-button type="button" [mat-dialog-close]="false">Cancel</button>
+  <button mat-flat-button type="button" [disabled]="!valid || saving" (click)="save()">Save</button>
+</mat-dialog-actions>
