@@ -29,6 +29,7 @@ public class TransactionFacade {
     private final WalletQueryRepository walletQueryRepository;
     private final ReceiptFacade receiptFacade;
     private final ProductDictFacade productDictFacade;
+    private final List<TransactionUsage> transactionUsages;
 
     @Transactional
     ImportTransactionsResponse importTransactions(AuthenticatedUser user, UUID walletId, byte[] content, BankStatementFormat format) {
@@ -100,8 +101,23 @@ public class TransactionFacade {
     @Transactional
     void deleteTransaction(AuthenticatedUser user, UUID transactionId) {
         BankTransaction transaction = findAccessible(user, transactionId);
+        if (transactionUsages.stream().anyMatch(usage -> usage.isTransactionUsed(transactionId)))
+            throw new AppRuntimeException(AppRuntimeExceptionMessages.TRANSACTION_HAS_DEBTS);
         transactionRepository.deleteById(transactionId);
         walletFacade.changeBalance(transaction.getWallet().id(), transaction.getAmount().negate());
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<BigDecimal> findExpenseAmount(AuthenticatedUser user, UUID transactionId) {
+        return transactionRepository.findAccessible(transactionId, user.toUserQuery())
+            .map(BankTransaction::getAmount)
+            .filter(amount -> amount.signum() < 0)
+            .map(BigDecimal::negate);
+    }
+
+    public List<BankTransactionDto> findTransactions(AuthenticatedUser user, Collection<UUID> transactionIds) {
+        if (transactionIds.isEmpty()) return List.of();
+        return transactionQueryRepository.findAllByIds(transactionIds, user.id());
     }
 
     public List<CategorySpendingDto> findCategorySpending(AuthenticatedUser user, Collection<UUID> walletIds, LocalDate from, LocalDate to) {

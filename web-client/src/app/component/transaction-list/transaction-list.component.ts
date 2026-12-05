@@ -12,6 +12,7 @@ import {MatInputModule} from '@angular/material/input';
 import {MatSelectModule} from '@angular/material/select';
 import {ReceiptCategoryAmount, WalletTransaction} from '../../model/transaction.model';
 import {ProductCategory} from '../../model/product-category.model';
+import {TransactionDebt} from '../../model/debt.model';
 
 export interface TransactionCategoryChange {
   transaction: WalletTransaction;
@@ -26,7 +27,7 @@ export interface TransactionCategoryChange {
     MatSelectModule, FormsModule, RouterModule, DatePipe, DecimalPipe],
 })
 export class TransactionListComponent {
-  private readonly viewColumns = ['transactionDate', 'counterparty', 'description', 'category', 'amount', 'receipt'];
+  private readonly viewColumns = ['transactionDate', 'counterparty', 'description', 'category', 'amount', 'debts', 'receipt'];
   private readonly editColumns = [...this.viewColumns, 'actions'];
   filterText = '';
   editing = false;
@@ -35,6 +36,9 @@ export class TransactionListComponent {
 
   @Input()
   public transactions: WalletTransaction[] = [];
+
+  @Input()
+  public debts: Map<string, TransactionDebt[]> = new Map();
 
   @Input()
   public set categories(categories: ProductCategory[]) {
@@ -56,6 +60,9 @@ export class TransactionListComponent {
 
   @Output()
   public categoryChange = new EventEmitter<TransactionCategoryChange>();
+
+  @Output()
+  public split = new EventEmitter<WalletTransaction>();
 
   columns(): string[] {
     return this.editing ? this.editColumns : this.viewColumns;

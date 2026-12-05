@@ -25,6 +25,9 @@ import {ConfirmDialogComponent} from '../component/confirm-dialog/confirm-dialog
 import {isVersionConflict} from '../error/version-conflict';
 import {WalletBalanceDialogComponent} from '../component/wallet-balance-dialog/wallet-balance-dialog.component';
 import {DecimalPipe} from '@angular/common';
+import {DebtService} from '../service/debt.service';
+import {TransactionDebt} from '../model/debt.model';
+import {SplitDialogComponent} from '../component/split-dialog/split-dialog.component';
 
 
 @Component({
@@ -57,6 +60,7 @@ export class WalletDetailsComponent implements OnInit {
   public nameDraft = '';
   public receipts: WalletReceipt[] = [];
   public transactions: WalletTransaction[] = [];
+  public debts = new Map<string, TransactionDebt[]>();
   public categories: ProductCategory[] = [];
   public importing = false;
   public formats: BankStatementFormat[] = [];
@@ -69,6 +73,7 @@ export class WalletDetailsComponent implements OnInit {
     private readonly receiptService: ReceiptService,
     private readonly transactionService: TransactionService,
     private readonly productCategoryService: ProductCategoryService,
+    private readonly debtService: DebtService,
     private readonly dialog: MatDialog,
     private readonly snackBar: MatSnackBar,
     private readonly route: ActivatedRoute,
@@ -242,9 +247,21 @@ export class WalletDetailsComponent implements OnInit {
     });
   }
 
+  splitTransaction(transaction: WalletTransaction): void {
+    this.debtService.getPersons().subscribe(({items}) => {
+      const alreadySplit = (this.debts.get(transaction.id) ?? []).reduce((sum, debt) => sum + debt.amount, 0);
+      this.dialog.open(SplitDialogComponent, {data: {transaction, persons: items, alreadySplit}, width: '520px'})
+        .afterClosed()
+        .subscribe((saved?: boolean) => {
+          if (saved) this.loadTransactions(this.walletId);
+        });
+    });
+  }
+
   private loadTransactions(walletId: string): void {
     this.transactionService.getWalletTransactions(walletId, this.monthParam()).subscribe((res) => {
       this.transactions = res.transactions;
     });
+    this.debtService.getDebtsByTransaction().subscribe(debts => this.debts = debts);
   }
 }

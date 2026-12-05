@@ -1,0 +1,137 @@
+:host {
+  display: block;
+  padding: 1% 2% 2% 2%;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  padding: 12px 16px;
+  border: 1px solid #e6e6e1;
+  border-radius: 8px;
+}
+
+.tile .label {
+  font-size: 13px;
+  color: #6b6b66;
+}
+
+.tile .value {
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tile.main .value {
+  font-size: 26px;
+}
+
+.overall,
+.person-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.overall mat-progress-bar,
+.person-progress mat-progress-bar {
+  max-width: 360px;
+}
+
+.muted {
+  color: #6b6b66;
+  font-size: 13px;
+}
+
+.person {
+  margin-top: 24px;
+}
+
+.person header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.person h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.person-remaining {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.debt-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.debt-table th,
+.debt-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #e6e6e1;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.debt-table th {
+  font-weight: 500;
+  color: #6b6b66;
+}
+
+.debt-table .date {
+  width: 100px;
+}
+
+.debt-table .number {
+  width: 110px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.debt-table .returned {
+  width: 160px;
+}
+
+.debt-table .row-actions {
+  width: 96px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.debt-table .transaction {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.returned-input {
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 4px 6px;
+  border: 1px solid #c9c9c3;
+  border-radius: 4px;
+  font: inherit;
+  text-align: right;
+}
+
+.settled td {
+  color: #8a8a85;
+}
+
+.empty {
+  margin-top: 24px;
+}

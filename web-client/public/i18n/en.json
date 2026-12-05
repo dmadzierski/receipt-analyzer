@@ -53,6 +53,13 @@
     "TRANSACTION_FORMAT_NOT_SUPPORTED": "This bank file format is not supported.",
     "RECEIPT_ALREADY_ATTACHED": "This receipt is already attached to another transaction.",
     "TRANSACTION_CATEGORY_FROM_RECEIPT": "The categories of a transaction with a receipt come from the receipt products.",
+    "TRANSACTION_HAS_DEBTS": "This transaction is split with other people. Delete its debts first.",
+    "PERSON_NOT_FOUND": "The person does not exist or has been deleted.",
+    "PERSON_ALREADY_EXISTS": "A person with this name already exists.",
+    "PERSON_IN_USE": "This person still has debts and cannot be deleted.",
+    "DEBT_NOT_FOUND": "The debt does not exist or has been deleted.",
+    "DEBT_EXCEEDS_TRANSACTION": "The debts are larger than the transaction amount.",
+    "DEBT_RETURNED_TOO_HIGH": "The returned amount cannot be larger than the debt.",
     "VERSION_CONFLICT": "This data was changed in another window or by someone else. The latest version has been loaded, apply your changes again."
   }
 }

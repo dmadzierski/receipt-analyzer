@@ -1,0 +1,40 @@
+.summary {
+  margin: 0 0 16px;
+}
+
+.muted {
+  color: #6b6b66;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.person {
+  flex: 1;
+}
+
+.amount {
+  width: 140px;
+}
+
+.new-person {
+  padding-left: 16px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+
+.totals {
+  margin: 0;
+}
+
+.totals.invalid {
+  color: #c62828;
+}

@@ -70,6 +70,20 @@
     </td>
   </ng-container>
 
+  <ng-container matColumnDef="debts">
+    <th mat-header-cell *matHeaderCellDef>Split</th>
+    <td mat-cell *matCellDef="let transaction" class="debts">
+      @for (debt of debts.get(transaction.id) ?? []; track $index) {
+        <span class="debt-chip">{{ debt.personName }} {{ debt.amount | number: '1.2-2' }} zł</span>
+      }
+      @if (transaction.amount < 0) {
+        <button mat-icon-button type="button" matTooltip="Split with people who owe you" (click)="split.emit(transaction)">
+          <mat-icon>call_split</mat-icon>
+        </button>
+      }
+    </td>
+  </ng-container>
+
   <ng-container matColumnDef="receipt">
     <th mat-header-cell *matHeaderCellDef>Receipt</th>
     <td mat-cell *matCellDef="let transaction" class="receipt">

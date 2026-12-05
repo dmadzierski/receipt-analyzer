@@ -74,6 +74,24 @@ class CategoryStatisticsIT extends IntegrationTest {
     }
 
     @Test
+    void debtsOfOtherPeopleAreSubtractedFromTheirTransactionsInProportion() {
+        UUID person = jdbcTemplate.queryForObject(
+            "INSERT INTO person (id, created_date, owner_id, name) VALUES (gen_random_uuid(), now(), ?, 'Kasia') RETURNING id",
+            UUID.class, user.id());
+        insertDebt(person, transactionId(homeWallet, "-100.00"), "60.00");
+        insertDebt(person, transactionId(cardWallet, "-30.00"), "8.50");
+        flush();
+
+        GetCategoryStatisticsResponse statistics = statisticsFacade.getCategoryStatistics(user, List.of(homeWallet, cardWallet), FROM, TO);
+
+        assertThat(statistics.totalSpent()).isEqualByComparingTo("69.50");
+        assertThat(statistics.categories())
+            .extracting(GetCategoryStatisticsResponse.Category::categoryId,
+                category -> category.amount().stripTrailingZeros().toPlainString())
+            .containsExactly(tuple(fuel, "41"), tuple(null, "22.5"), tuple(dairy, "6"));
+    }
+
+    @Test
     void eachCategoryListsItsReceiptProductsAndTransactionsWithoutReceipt() {
         List<GetCategoryStatisticsResponse.Category> categories = statisticsFacade.getCategoryStatistics(user,
             List.of(homeWallet, cardWallet), FROM, TO).categories();
@@ -131,6 +149,16 @@ class CategoryStatisticsIT extends IntegrationTest {
     void rejectsPeriodEndingBeforeItStarts() {
         assertError(() -> statisticsFacade.getCategoryStatistics(user, List.of(homeWallet), TO, FROM),
             AppRuntimeExceptionMessages.INVALID_REQUEST);
+    }
+
+    private UUID transactionId(UUID walletId, String amount) {
+        return jdbcTemplate.queryForObject("SELECT id FROM bank_transaction WHERE wallet_id = ? AND amount = CAST(? AS numeric)",
+            UUID.class, walletId, amount);
+    }
+
+    private void insertDebt(UUID personId, UUID transactionId, String amount) {
+        jdbcTemplate.update("INSERT INTO debt (id, created_date, owner_id, person_id, transaction_id, amount) "
+            + "VALUES (gen_random_uuid(), now(), ?, ?, ?, CAST(? AS numeric))", user.id(), personId, transactionId, amount);
     }
 
     private UUID insertCategory(String name) {

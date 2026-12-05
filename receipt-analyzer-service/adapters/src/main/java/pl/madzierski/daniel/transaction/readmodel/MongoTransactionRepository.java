@@ -19,6 +19,8 @@ interface MongoTransactionRepository extends MongoRepository<MongoTransaction, U
 
     @Query("{ walletId: { $in: ?0 }, ownerId: ?1, transactionDate: { $gte: ?2, $lt: ?3 } }")
     List<MongoTransaction> findInPeriod(Collection<UUID> walletIds, UUID ownerId, LocalDate from, LocalDate to);
+
+    List<MongoTransaction> findAllByIdInAndOwnerId(Collection<UUID> ids, UUID ownerId);
 }
 
 @Repository
@@ -39,5 +41,10 @@ class TransactionQueryRepositoryImpl implements TransactionQueryRepository {
         return repository.findInPeriod(walletIds, ownerId, from, to).stream()
             .map(MongoTransaction::toDto)
             .toList();
+    }
+
+    @Override
+    public List<BankTransactionDto> findAllByIds(Collection<UUID> transactionIds, UUID ownerId) {
+        return repository.findAllByIdInAndOwnerId(transactionIds, ownerId).stream().map(MongoTransaction::toDto).toList();
     }
 }

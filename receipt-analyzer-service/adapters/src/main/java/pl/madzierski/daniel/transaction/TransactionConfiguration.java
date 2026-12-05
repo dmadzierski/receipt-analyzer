@@ -25,9 +25,10 @@ class TransactionConfiguration {
                                         WalletFacade walletFacade,
                                         WalletQueryRepository walletQueryRepository,
                                         ReceiptFacade receiptFacade,
-                                        ProductDictFacade productDictFacade) {
+                                        ProductDictFacade productDictFacade,
+                                        List<TransactionUsage> transactionUsages) {
         return new TransactionFacade(transactionRepository, transactionQueryRepository, parsers, walletFacade,
-            walletQueryRepository, receiptFacade, productDictFacade);
+            walletQueryRepository, receiptFacade, productDictFacade, transactionUsages);
     }
 
     @Bean

@@ -197,6 +197,18 @@ class TransactionFacadeIT extends IntegrationTest {
     }
 
     @Test
+    void transactionWithDebtsCannotBeDeleted() {
+        UUID transactionId = firstTransactionId();
+        UUID person = jdbcTemplate.queryForObject(
+            "INSERT INTO person (id, created_date, owner_id, name) VALUES (gen_random_uuid(), now(), ?, 'Kasia') RETURNING id",
+            UUID.class, user.id());
+        jdbcTemplate.update("INSERT INTO debt (id, created_date, owner_id, person_id, transaction_id, amount) "
+            + "VALUES (gen_random_uuid(), now(), ?, ?, ?, 1.00)", user.id(), person, transactionId);
+
+        assertError(() -> transactionFacade.deleteTransaction(user, transactionId), AppRuntimeExceptionMessages.TRANSACTION_HAS_DEBTS);
+    }
+
+    @Test
     void someoneElsesTransactionIsNotFound() {
         UUID transactionId = firstTransactionId();
         AuthenticatedUser stranger = new AuthenticatedUser(createUser("stranger"));

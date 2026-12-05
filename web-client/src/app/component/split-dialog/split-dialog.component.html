@@ -1,0 +1,59 @@
+<h2 mat-dialog-title>Split transaction</h2>
+<mat-dialog-content>
+  <p class="summary">
+    {{ data.transaction.description ?? '' }}
+    <strong>{{ total | number: '1.2-2' }} zł</strong>
+    @if (data.alreadySplit > 0) {
+      <span class="muted">· already split {{ data.alreadySplit | number: '1.2-2' }} zł</span>
+    }
+  </p>
+
+  @for (row of rows; track $index) {
+    <div class="row">
+      <mat-form-field subscriptSizing="dynamic" class="person">
+        <mat-label>Who owes you</mat-label>
+        <mat-select [(ngModel)]="row.personId" (selectionChange)="personChanged(row)">
+          @for (person of persons(); track person.id) {
+            <mat-option [value]="person.id">{{ person.name }}</mat-option>
+          }
+          <mat-option [value]="newPerson">+ New person…</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field subscriptSizing="dynamic" class="amount">
+        <mat-label>Amount</mat-label>
+        <input matInput type="number" min="0" step="0.01" [(ngModel)]="row.amount"/>
+        <span matTextSuffix>zł</span>
+      </mat-form-field>
+      <button mat-icon-button type="button" title="Remove" [disabled]="rows.length === 1" (click)="removeRow(row)">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+    @if (newPersonRow === row) {
+      <div class="row new-person">
+        <mat-form-field subscriptSizing="dynamic" class="person">
+          <mat-label>New person name</mat-label>
+          <input matInput maxlength="100" [(ngModel)]="newPersonName" (keydown.enter)="addPerson()" cdkFocusInitial/>
+        </mat-form-field>
+        <button mat-stroked-button type="button" [disabled]="!newPersonName.trim()" (click)="addPerson()">Add</button>
+        <button mat-button type="button" (click)="cancelNewPerson()">Cancel</button>
+      </div>
+    }
+  }
+
+  <div class="actions">
+    <button mat-button type="button" (click)="addRow()">
+      <mat-icon>person_add</mat-icon>
+      Add person
+    </button>
+    <button mat-button type="button" (click)="splitEqually()">Split equally</button>
+  </div>
+
+  <p class="totals" [class.invalid]="yourShare < 0">
+    Others owe you <strong>{{ othersOwe | number: '1.2-2' }} zł</strong> · your share
+    <strong>{{ yourShare | number: '1.2-2' }} zł</strong>
+  </p>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" [mat-dialog-close]="false">Cancel</button>
+  <button mat-flat-button type="button" [disabled]="!valid || saving" (click)="save()">Save</button>
+</mat-dialog-actions>

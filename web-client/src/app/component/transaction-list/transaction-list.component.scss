@@ -54,3 +54,16 @@
 .receipt button + button {
   margin-left: 8px;
 }
+
+.debts {
+  white-space: nowrap;
+}
+
+.debt-chip {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: #e8f0fb;
+  font-size: 12px;
+}

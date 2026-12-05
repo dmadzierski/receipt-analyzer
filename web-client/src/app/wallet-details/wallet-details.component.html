@@ -55,6 +55,8 @@
         </div>
         <transaction-list
           [transactions]="transactions"
+          [debts]="debts"
+          (split)="splitTransaction($event)"
           [categories]="categories"
           (categoryChange)="changeCategory($event)"
           (attach)="attachReceipt($event)"
