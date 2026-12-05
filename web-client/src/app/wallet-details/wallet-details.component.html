@@ -15,7 +15,7 @@
           <mat-icon>close</mat-icon>
         </button>
       } @else {
-        <button mat-icon-button type="button" title="Rename wallet" (click)="editingName = true">
+        <button mat-icon-button type="button" title="Edit wallet" (click)="editingName = true">
           <mat-icon>edit</mat-icon>
         </button>
       }
@@ -24,7 +24,9 @@
     <div class="balance">
       <span class="balance-label">Balance</span>
       <span class="balance-value" [class.negative]="wallet.balance < 0">{{ wallet.balance | number: '1.2-2' }}</span>
-      <button mat-stroked-button type="button" (click)="openBalanceDialog()">Set balance</button>
+      @if (editingName) {
+        <button mat-stroked-button type="button" (click)="openBalanceDialog()">Set balance</button>
+      }
     </div>
 
     <div class="month-navigation">
